@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bench — Calculation tests</title>
+  <style>
+    body { font: 14px/1.7 Consolas, monospace; max-width: 1000px; margin: 40px auto; padding: 0 20px; background: #f7f8fa; color: #202a39; }
+    .pass { color: #237b61; } .fail { color: #b83440; }
+  </style>
+  <script src="calculations.js"></script>
+</head>
+<body>
+  <h1>Bench calculation tests</h1>
+  <p>No server, dependencies or build step required. Open this page to rerun.</p>
+  <div id="results"></div>
+  <script>
+    "use strict";
+    const m = EEMath;
+    const results = [];
+    function equal(actual, expected, message = "") {
+      if (actual !== expected) throw new Error(message + " expected " + expected + ", got " + actual);
+    }
+    function near(actual, expected, message = "") {
+      if (!Number.isFinite(actual) || Math.abs(actual - expected) > Math.max(1e-14, Math.abs(expected) * 1e-10)) throw new Error(message + " expected " + expected + ", got " + actual);
+    }
+    function throws(fn) {
+      let thrown = false;
+      try { fn(); } catch { thrown = true; }
+      if (!thrown) throw new Error("Expected invalid input to throw");
+    }
+    function test(name, fn) {
+      try { fn(); results.push({ name, pass: true }); }
+      catch (error) { results.push({ name, pass: false, error: error.message }); }
+    }
+    const network = (mode, values, tolerances, unknown = -1, target) => m.network({ mode, resistors: values.map((value, i) => ({ value, tolerance: tolerances[i] })), unknown, target });
+    const dividerBase = { vin: 12, vout: 4, r1: 2000, r2: 1000, t1: 5, t2: 10 };
+    const ledBase = { vin: 5, vf: 2, current: 0.02, resistance: 150, precision: 5 };
+
+    const resistance = (text, unit) => m.parseQuantity(text, unit, "resistance");
+    test("All resistance units, case-sensitive suffixes and explicit Ω", () => {
+      for (const [text, expected, unit] of [["3n", 3e-9, 0], ["4.7k", 4700, 4], ["1M", 1e6, 5], ["2m", .002, 2], ["5u", .000005, 1], ["5μΩ", .000005, 1], ["2GΩ", 2e9, 6], ["220Ω", 220, 3], ["220R", 220, 3]]) {
+        const parsed = resistance(text, 5);
+        near(parsed.value, expected); equal(parsed.unitIndex, unit);
+      }
+      near(resistance("220", 4).value, 220000);
+      near(resistance(" .5 kΩ ", 3).value, 500);
+    });
+    test("Invalid resistance values are rejected, not partially parsed", () => {
+      for (const text of ["", "0", "-1", "1K", "5meg", "4.7kk", "2e3", "1,000", "NaN", "Infinity", "12foo", "2 m m", "Ω", "1k junk"]) throws(() => resistance(text, 3));
+    });
+    test("All quantities share suffix parsing and preserve suffixless unit choices", () => {
+      for (const [quantity, options] of Object.entries(m.quantityUnits)) {
+        const base = options.findIndex(unit => unit.factor === 1);
+        for (const [index, unit] of options.entries()) {
+          for (const text of ["2.5" + unit.label, "2.5" + unit.suffix]) {
+            const parsed = m.parseQuantity(text, index, quantity);
+            near(parsed.value, 2.5 * unit.factor);
+            equal(parsed.unitIndex, index);
+          }
+          near(m.parseQuantity("2.5", index, quantity).value, 2.5 * unit.factor);
+        }
+        near(m.parseQuantity("2u", base, quantity).value, 2e-6);
+        near(m.parseQuantity("2M", base, quantity).value, 2e6);
+        near(m.parseQuantity("2m", base, quantity).value, .002);
+        if (quantity !== "resistance") near(m.parseQuantity("0", base, quantity).value, 0);
+        for (const text of ["", "-1", "1K", "1kk", "1e3", "2junk", "Infinity", "2 Ω V"]) {
+          throws(() => m.parseQuantity(text, base, quantity));
+        }
+      }
+      throws(() => m.parseQuantity("2mV", 2, "current"));
+      near(m.parseQuantity("2n", 3, "resistance").value, 2e-9);
+      near(m.parseQuantity("2n", 3, "current").value, 2e-9);
+      throws(() => m.parseQuantity("2", -1, "power"));
+      throws(() => m.parseQuantity("9".repeat(310), 2, "voltage"));
+    });
+    test("Preferred values use standard tables and cross decade boundaries", () => {
+      near(m.preferred(4600, "E24"), 4700);
+      near(m.preferred(980, "E6"), 1000);
+      near(m.preferred(102, "E96"), 102);
+      near(m.preferred(103, "E192"), 102);
+      near(m.preferred(111, "E48"), 110);
+      near(m.preferred(.0000046, "E24"), .0000047);
+    });
+    test("Suggestions use the selected class and always offer nearest E192", () => {
+      const s = m.suggestions(4590, 5);
+      equal(s.selected.series, "E24"); near(s.selected.value, 4700);
+      equal(s.nearest.series, "E192"); near(s.nearest.value, 4590); equal(s.nearest.percent, .5);
+      for (const tolerance of m.tolerances) {
+        const choices = m.suggestions(4640, tolerance.percent);
+        equal(choices.selected.percent, tolerance.percent);
+        equal(choices.nearest.series, "E192");
+        equal(choices.nearest.percent, .5);
+        near(choices.nearest.value, 4640);
+      }
+    });
+    test("Series equivalent and mixed-tolerance limits", () => {
+      const n = network("series", [100, 200], [5, 10]);
+      near(n.nominal, 300); near(n.min, 275); near(n.max, 325);
+      near(n.minusPercent, 25 / 3); near(n.plusPercent, 25 / 3);
+    });
+    test("Parallel equivalent and mixed-tolerance limits", () => {
+      const n = network("parallel", [100, 200], [5, 10]);
+      near(n.nominal, 200 / 3); near(n.min, 95 * 180 / 275); near(n.max, 105 * 220 / 325);
+      if (n.minusPercent === n.plusPercent) throw new Error("Mixed tolerances should preserve asymmetric limits");
+    });
+    test("Network resistor inverse solves for series and parallel", () => {
+      near(network("series", [100, null], [5, 1], 1, 330).values[1], 230);
+      near(network("parallel", [100, null], [5, 1], 1, 50).values[1], 100);
+      near(network("parallel", [100, 200, null], [5, 5, 5], 2, 50).values[2], 200);
+      near(network("series", [1, 2, 3, 4, 5, 6], [1, 1, 1, 1, 1, 1]).nominal, 21);
+    });
+    test("Impossible network targets and unsupported network sizes fail", () => {
+      throws(() => network("parallel", [100, null], [5, 5], 1, 100));
+      throws(() => network("parallel", [100, null], [5, 5], 1, 150));
+      throws(() => network("series", [100, null], [5, 5], 1, 90));
+      throws(() => network("series", [100], [5]));
+      throws(() => network("series", [1, 2, 3, 4, 5, 6, 7], [5, 5, 5, 5, 5, 5, 5]));
+    });
+    test("Every divider inverse returns the same nominal circuit", () => {
+      for (const unknown of ["vin", "vout", "r1", "r2"]) {
+        const result = m.divider({ ...dividerBase, [unknown]: undefined, unknown });
+        for (const key of ["vin", "vout", "r1", "r2"]) near(result[key], dividerBase[key], unknown + "/" + key);
+        near(result.power, .048);
+        if (unknown.startsWith("r")) { equal(result.range, null); equal(result.powerRange, null); }
+      }
+    });
+    test("Divider voltage and power limits match every tolerance corner", () => {
+      for (const unknown of ["vin", "vout"]) {
+        const result = m.divider({ ...dividerBase, unknown });
+        const voltages = [], powers = [];
+        for (const r1 of [1900, 2100]) for (const r2 of [900, 1100]) {
+          const vin = unknown === "vin" ? 4 * (r1 + r2) / r2 : 12;
+          voltages.push(unknown === "vin" ? vin : vin * r2 / (r1 + r2));
+          powers.push(vin * vin / (r1 + r2));
+        }
+        near(result.range.min, Math.min(...voltages)); near(result.range.max, Math.max(...voltages));
+        near(result.powerRange.min, Math.min(...powers)); near(result.powerRange.max, Math.max(...powers));
+      }
+    });
+    test("Divider resistor solves ignore fixed tolerance and reject impossible voltages", () => {
+      near(m.divider({ ...dividerBase, t1: 20, t2: 20, unknown: "r1" }).r1, 2000);
+      for (const vout of [0, 12, 13]) for (const unknown of ["r1", "r2"]) throws(() => m.divider({ ...dividerBase, vout, unknown }));
+      const zero = m.divider({ ...dividerBase, vin: 0, unknown: "vout" });
+      near(zero.vout, 0); near(zero.powerRange.max, 0);
+    });
+    test("Every LED inverse returns the same nominal circuit", () => {
+      for (const unknown of ["vin", "vf", "current", "resistance"]) {
+        const result = m.led({ ...ledBase, [unknown]: undefined, unknown });
+        for (const key of ["vin", "vf", "current", "resistance"]) near(result[key], ledBase[key], unknown + "/" + key);
+        near(result.power, .06);
+      }
+    });
+    test("LED current and power use reciprocal resistance limits", () => {
+      const result = m.led({ ...ledBase, unknown: "current" });
+      near(result.range.min, 3 / 157.5); near(result.range.max, 3 / 142.5);
+      near(result.powerRange.min, 9 / 157.5); near(result.powerRange.max, 9 / 142.5);
+      const solvedR = m.led({ ...ledBase, unknown: "resistance" });
+      equal(solvedR.range, null);
+      near(solvedR.powerRange.min, result.powerRange.min); near(solvedR.powerRange.max, result.powerRange.max);
+    });
+    test("LED voltage inverse limits hold current constant", () => {
+      const supply = m.led({ ...ledBase, unknown: "vin" });
+      near(supply.range.min, 4.85); near(supply.range.max, 5.15);
+      const forward = m.led({ ...ledBase, unknown: "vf" });
+      near(forward.range.min, 1.85); near(forward.range.max, 2.15);
+      for (const result of [supply, forward]) {
+        near(result.powerRange.min, .057); near(result.powerRange.max, .063);
+      }
+    });
+    test("Nonphysical LED circuits and nonphysical tolerance corners fail", () => {
+      for (const vf of [5, 6]) throws(() => m.led({ ...ledBase, vf, unknown: "resistance" }));
+      throws(() => m.led({ ...ledBase, current: 0, unknown: "resistance" }));
+      throws(() => m.led({ ...ledBase, vin: 2, unknown: "vf" }));
+      throws(() => m.led({ ...ledBase, vin: 3, unknown: "vf" }));
+      throws(() => m.led({ ...ledBase, resistance: -1, unknown: "current" }));
+    });
+    test("All supported tolerances produce ordered finite bounds", () => {
+      for (const { percent } of m.tolerances) {
+        for (const mode of ["parallel", "series"]) {
+          const result = network(mode, [100, 200, 300, 400, 500, 600], Array(6).fill(percent));
+          near(result.min, result.nominal * (1 - percent / 100)); near(result.max, result.nominal * (1 + percent / 100));
+        }
+        const result = m.led({ ...ledBase, precision: percent, unknown: "current" });
+        if (!(result.range.min < result.current && result.range.max > result.current)) throw new Error("Unordered LED bounds");
+      }
+    });
+    test("Overflow cannot produce success-shaped infinite results", () => {
+      throws(() => m.divider({ ...dividerBase, r1: 1e308, r2: 1e308, unknown: "vout" }));
+      throws(() => m.led({ ...ledBase, current: 1e308, resistance: 1e308, unknown: "vin" }));
+      throws(() => network("series", [1e308, 1e308], [20, 20]));
+    });
+    test("Engineering output formats small, large and zero quantities", () => {
+      equal(m.engineering(4700), "4.7 kΩ");
+      equal(m.engineering(.000001), "1 μΩ");
+      equal(m.engineering(.06, "power"), "60 mW");
+      equal(m.engineering(0, "voltage"), "0 V");
+    });
+    test("Every quantity uses the same nano-to-giga units", () => {
+      for (const options of Object.values(m.quantityUnits)) equal(options.map(unit => unit.suffix).join(","), "n,μ,m,,k,M,G");
+      equal(m.engineering(3e-9), "3 nΩ");
+      for (const [value, expected] of [[3e-9, "3 nA"], [.000002, "2 μA"], [.02, "20 mA"], [2, "2 A"], [2000, "2 kA"], [2000000, "2 MA"]]) {
+        equal(m.engineering(value, "current"), expected);
+      }
+    });
+    test("Calculated fields remain parseable when made fixed, even at tiny and huge values", () => {
+      for (const value of [1e-20, 1e-7, 0, 3.333333333e-8, 1e25]) {
+        const text = m.formatInput(value);
+        if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) throw new Error("Generated non-decimal input: " + text);
+        near(Number(text), value);
+        for (const [quantity, options] of Object.entries(m.quantityUnits)) {
+          if (value === 0 && quantity === "resistance") continue;
+          const unit = m.engineeringUnit(value, options);
+          const scaled = m.formatInput(value / unit.factor);
+          near(m.parseQuantity(scaled, options.indexOf(unit), quantity).value, value);
+        }
+      }
+    });
+    test("Ohm's law inverses agree and use resistor tolerance limits", () => {
+      const base = { current: .005, voltage: 5, resistance: 1000, precision: 5 };
+      for (const unknown of ["current", "voltage", "resistance"]) {
+        const result = m.ohm({ ...base, [unknown]: null, unknown });
+        near(result[unknown], base[unknown]); near(result.power, .025);
+      }
+      const i = m.ohm({ ...base, unknown: "current" });
+      near(i.range.min, 5 / 1050); near(i.range.max, 5 / 950);
+      near(i.powerRange.min, 25 / 1050); near(i.powerRange.max, 25 / 950);
+      const v = m.ohm({ ...base, unknown: "voltage" });
+      near(v.range.min, 4.75); near(v.range.max, 5.25);
+      equal(m.ohm({ ...base, unknown: "resistance" }).range, null);
+      throws(() => m.ohm({ ...base, voltage: 0, unknown: "resistance" }));
+      throws(() => m.ohm({ ...base, current: 0, unknown: "resistance" }));
+    });
+    const output = document.getElementById("results");
+    for (const result of results) {
+      const line = document.createElement("div");
+      line.className = result.pass ? "pass" : "fail";
+      line.textContent = (result.pass ? "PASS " : "FAIL ") + result.name + (result.error ? ": " + result.error : "");
+      output.append(line);
+    }
+    const failed = results.filter(result => !result.pass);
+    const summary = document.createElement("h2");
+    summary.textContent = (results.length - failed.length) + "/" + results.length + " passed";
+    output.prepend(summary);
+    globalThis.testResults = { total: results.length, failed, passed: results.length - failed.length };
+  </script>
+</body>
+</html>
