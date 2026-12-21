@@ -10,32 +10,44 @@
     ladder: { unknown: null, fields: [], nextId: 3 },
     led: { unknown: "resistance", fields: [] }
   };
-  const parameterSymbols = { vin: "V<sub>IN</sub>", vout: "V<sub>OUT</sub>", vf: "V<sub>F</sub>", voltage: "V", current: "I", resistance: "R", power: "P" };
+  const parameterSymbols = { vin: "Uin", vout: "Uout", vf: "Uf", voltage: "U", current: "I", resistance: "R", power: "P" };
 
-  function optionMarkup(items, selected, getValue, getLabel) {
-    return items.map(item => `<option value="${getValue(item)}"${getValue(item) === selected ? " selected" : ""}>${getLabel(item)}</option>`).join("");
+  function cloneTemplate(id) {
+    return document.getElementById(id).content.firstElementChild.cloneNode(true);
   }
 
-  function calculateMarkup(group, key, label, subtitle) {
-    const parameterSymbol = parameterSymbols[key];
-    const symbol = key === "equivalent" ? '<span class="equivalent-symbol">R<sub>EQ</sub></span>'
-      : parameterSymbol ? `<span class="parameter-symbol">${parameterSymbol}</span>` : `<span>${label}</span>`;
-    const description = subtitle || (parameterSymbol ? label : "");
-    return `<td class="calculate-cell"><input class="calculate-choice" type="checkbox" id="${group}-${key}-calculate" aria-label="Calculate ${label}" title="Calculate ${label}"${groups[group].unknown === key ? " checked" : ""}></td><th scope="row"><label class="field-name" for="${group}-${key}-calculate">${symbol}${description ? `<small>${description}</small>` : ""}</label></th>`;
+  function setUnitOptions(select, quantity, selectedLabel) {
+    select.replaceChildren();
+    math.quantityUnits[quantity].forEach((unit, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = unit.label;
+      option.selected = unit.label === selectedLabel;
+      select.append(option);
+    });
   }
 
-  function boundsMarkup(group, key, labels = ["Min", "Max"]) {
-    return labels.map(label => `<td><output class="table-output" id="${group}-${key}-${label.toLowerCase()}">—</output></td>`).join("");
-  }
+  function configureRow(row, group, key, label, subtitle, initial, quantity, unitLabel) {
+    const choice = row.querySelector(".calculate-choice");
+    choice.id = group + "-" + key + "-calculate";
+    choice.checked = groups[group].unknown === key;
+    choice.setAttribute("aria-label", "Calculate " + label);
+    choice.title = "Calculate " + label;
 
-  function suggestionMarkup(group, key, label, choice, description) {
-    return `<div class="suggestion-choice"><input id="${group}-${key}-${choice}" class="suggestion" type="text" readonly tabindex="-1" aria-label="${label} ${description}" placeholder="—"><button class="pick-suggestion" type="button" data-choice="${choice}" aria-label="Pick ${label} ${description}" title="Pick ${description}" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button></div>`;
-  }
+    const name = row.querySelector(".field-name");
+    name.htmlFor = choice.id;
+    name.querySelector(".parameter-symbol").textContent = parameterSymbols[key] || label;
+    name.querySelector("small").textContent = subtitle || (parameterSymbols[key] ? label : "");
 
-  function valueMarkup(group, key, label, initial, quantity, unitLabel) {
-    const options = math.quantityUnits[quantity];
-    const unitIndex = options.findIndex(unit => unit.label === unitLabel);
-    return `<td><input id="${group}-${key}-value" class="value-input" type="text" inputmode="decimal" size="10" value="${initial}" aria-label="${label}${quantity === "resistance" ? " resistance" : ""}" autocomplete="off" spellcheck="false"></td><td><select id="${group}-${key}-unit" aria-label="${label} unit">${optionMarkup(options.map((unit, index) => ({ ...unit, index })), unitIndex, unit => unit.index, unit => unit.label)}</select></td>`;
+    const input = row.querySelector(".value-input");
+    input.id = group + "-" + key + "-value";
+    input.value = initial;
+    input.setAttribute("aria-label", label + (quantity === "resistance" ? " resistance" : ""));
+
+    const unit = row.querySelector(".unit-select");
+    unit.id = group + "-" + key + "-unit";
+    unit.setAttribute("aria-label", label + " unit");
+    setUnitOptions(unit, quantity, unitLabel);
   }
 
   function valueField(group, key, label, row, quantity) {
@@ -43,12 +55,34 @@
   }
 
   function addResistance(group, key, label, subtitle, initial, unit, percent, container, equivalent = false) {
-    const row = document.createElement("tr");
+    const row = cloneTemplate("template-resistor-row");
     row.className = equivalent ? "equivalent-row" : "resistor-row";
-    row.innerHTML = calculateMarkup(group, key, label, subtitle) +
-      valueMarkup(group, key, label, initial, "resistance", unit) +
-      (equivalent ? `<td><output class="table-output" id="${group}-${key}-tolerance">—</output></td><td></td>${boundsMarkup(group, key)}` : `<td><select id="${group}-${key}-tolerance" aria-label="${label} tolerance" title="Tolerances below 0.5% have no E-series class.">${optionMarkup(math.tolerances, percent, t => t.percent, t => t.percent + "%" + (t.series ? " (" + t.series + ")" : ""))}</select></td><td>${suggestionMarkup(group, key, label, "selected", "nearest in selected tolerance class")}</td>${boundsMarkup(group, key)}`) +
-      `<td>${group === "network" && !equivalent ? `<button class="delete-resistor" type="button" aria-label="Delete ${label}" title="Delete ${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17"/></svg></button>` : ""}</td>`;
+    configureRow(row, group, key, label, subtitle, initial, "resistance", unit);
+    const tolerance = row.querySelector(".tolerance-select");
+    tolerance.id = group + "-" + key + "-tolerance";
+    tolerance.setAttribute("aria-label", label + " tolerance");
+    tolerance.title = "Tolerances below 0.5% have no E-series class.";
+    tolerance.replaceChildren();
+    math.tolerances.forEach(t => {
+      const option = document.createElement("option");
+      option.value = String(t.percent);
+      option.textContent = t.percent + "%" + (t.series ? " (" + t.series + ")" : "");
+      option.selected = t.percent === percent;
+      tolerance.append(option);
+    });
+    const suggestion = row.querySelector(".suggestion");
+    suggestion.id = group + "-" + key + "-selected";
+    ["min", "max"].forEach(bound => row.querySelector(".bound-" + bound).id = group + "-" + key + "-" + bound);
+    if (equivalent) {
+      tolerance.hidden = true;
+      tolerance.removeAttribute("id");
+      const toleranceOutput = row.querySelector(".tolerance-output");
+      toleranceOutput.hidden = false;
+      toleranceOutput.id = group + "-" + key + "-tolerance";
+      row.querySelector(".suggestion-choice").hidden = true;
+    }
+    const deleteButton = row.querySelector(".delete-resistor");
+    if (equivalent || group !== "network") deleteButton.hidden = true;
     $(container).append(row);
     const field = { ...valueField(group, key, label, row, "resistance"), resistor: true, equivalent, tolerance: equivalent ? null : $(group + "-" + key + "-tolerance") };
     groups[group].fields.push(field);
@@ -58,12 +92,11 @@
   }
 
   function addScalar(group, key, label, subtitle, initial, unit, container) {
-    const row = document.createElement("tr");
+    const row = cloneTemplate("template-scalar-row");
     row.className = "scalar-row";
     const quantity = key === "current" ? "current" : "voltage";
-    row.innerHTML = calculateMarkup(group, key, label, subtitle) +
-      valueMarkup(group, key, label, initial, quantity, unit) + "<td></td><td></td>" +
-      boundsMarkup(group, key) + "<td></td>";
+    configureRow(row, group, key, label, subtitle, initial, quantity, unit);
+    ["min", "max"].forEach(bound => row.querySelector(".bound-" + bound).id = group + "-" + key + "-" + bound);
     $(container).append(row);
     const field = { ...valueField(group, key, label, row, quantity), resistor: false };
     groups[group].fields.push(field);
@@ -71,18 +104,10 @@
     return field;
   }
 
-  function ladderValueMarkup(group, key, label, initial, quantity, unitLabel) {
-    const options = math.quantityUnits[quantity];
-    const unitIndex = options.findIndex(unit => unit.label === unitLabel);
-    return `<td><div class="value-unit-field"><input id="${group}-${key}-value" class="value-input" type="text" inputmode="decimal" size="10" value="${initial}" aria-label="${label}" autocomplete="off" spellcheck="false"><select id="${group}-${key}-unit" aria-label="${label} unit">${optionMarkup(options.map((unit, index) => ({ ...unit, index })), unitIndex, unit => unit.index, unit => unit.label)}</select></div></td>`;
-  }
-
-  function addLadderScalar(group, key, label, subtitle, initial, unit, quantity, container, showBounds = true) {
-    const row = document.createElement("tr");
+  function addLadderScalar(group, key, label, subtitle, initial, unit, quantity, container) {
+    const row = cloneTemplate("template-ladder-scalar-row");
     row.className = "scalar-row";
-    row.innerHTML = calculateMarkup(group, key, label, subtitle) +
-      ladderValueMarkup(group, key, label, initial, quantity, unit) +
-      `<td></td><td></td><td></td>${showBounds ? boundsMarkup(group, key) : "<td></td><td></td>"}<td></td>`;
+    configureRow(row, group, key, label, subtitle, initial, quantity, unit);
     $(container).append(row);
     const field = { ...valueField(group, key, label, row, quantity), resistor: false, equivalent: false };
     if (group === "ladder") {
@@ -97,15 +122,28 @@
   }
 
   function addLadderResistance(key, label, initial, percent, container) {
-    const row = document.createElement("tr");
+    const row = cloneTemplate("template-ladder-resistor-row");
     row.className = "resistor-row";
-    row.innerHTML = calculateMarkup("ladder", key, label, "") +
-      ladderValueMarkup("ladder", key, label, initial, "resistance", "kΩ") +
-      `<td><select id="ladder-${key}-tolerance" aria-label="${label} tolerance" title="Tolerances below 0.5% have no E-series class.">${optionMarkup(math.tolerances, percent, t => t.percent, t => t.percent + "%" + (t.series ? " (" + t.series + ")" : ""))}</select></td>` +
-      `<td>${suggestionMarkup("ladder", key, label, "selected", "nearest in selected tolerance class")}</td>` +
-      `<td><output class="table-output" id="ladder-${key}-voltage">—</output></td>` +
-      (key === "r1" ? "<td></td><td></td>" : `<td><output class="table-output" id="ladder-${key}-min">—</output></td><td><output class="table-output" id="ladder-${key}-max">—</output></td>`) +
-      `<td><button class="delete-resistor" type="button" aria-label="Delete ${label}" title="Delete ${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17"/></svg></button></td>`;
+    configureRow(row, "ladder", key, label, "", initial, "resistance", "kΩ");
+    const tolerance = row.querySelector(".tolerance-select");
+    tolerance.id = "ladder-" + key + "-tolerance";
+    tolerance.setAttribute("aria-label", label + " tolerance");
+    tolerance.replaceChildren();
+    math.tolerances.forEach(t => {
+      const option = document.createElement("option");
+      option.value = String(t.percent);
+      option.textContent = t.percent + "%" + (t.series ? " (" + t.series + ")" : "");
+      option.selected = t.percent === percent;
+      tolerance.append(option);
+    });
+    row.querySelector(".suggestion").id = "ladder-" + key + "-selected";
+    row.querySelector(".node-voltage").id = "ladder-" + key + "-voltage";
+    row.querySelector(".bound-min").id = "ladder-" + key + "-min";
+    row.querySelector(".bound-max").id = "ladder-" + key + "-max";
+    if (key === "r1") {
+      row.querySelector(".bound-min").hidden = true;
+      row.querySelector(".bound-max").hidden = true;
+    }
     $(container).append(row);
     const field = { ...valueField("ladder", key, label, row, "resistance"), resistor: true, equivalent: false, tolerance: $("ladder-" + key + "-tolerance") };
     field.fixedOutput = true;
@@ -118,10 +156,9 @@
   }
 
   function addLadderPower() {
-    const choice = '<input class="calculate-choice" type="checkbox" checked disabled aria-label="Power is always calculated" title="Power is always calculated">';
-    $("ladder-power").innerHTML = `<tr class="power-row"><td class="calculate-cell">${choice}</td><th scope="row"><span class="field-name"><span class="parameter-symbol">P</span><small>Power loss</small></span></th>${ladderValueMarkup("ladder", "power", "Power loss", "", "power", "W")}<td></td><td></td><td></td>${boundsMarkup("ladder", "power")}<td></td></tr>`;
-    const row = $("ladder-power").firstElementChild;
+    const row = $("ladder-power").querySelector("tr");
     const field = valueField("ladder", "power", "Power loss", row, "power");
+    setUnitOptions(field.unit, "power", "W");
     field.fixedOutput = true;
     if (field.choice) field.choice.disabled = true;
     field.input.readOnly = true;
@@ -135,10 +172,9 @@
   }
 
   function addLadderCurrent() {
-    const choice = '<input class="calculate-choice" type="checkbox" checked disabled aria-label="Current is always calculated" title="Current is always calculated">';
-    $("ladder-current").innerHTML = `<tr class="power-row"><td class="calculate-cell">${choice}</td><th scope="row"><span class="field-name"><span class="parameter-symbol">I</span><small>Current</small></span></th>${ladderValueMarkup("ladder", "current", "Current", "", "current", "A")}<td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
-    const row = $("ladder-current").firstElementChild;
+    const row = $("ladder-current").querySelector("tr");
     const field = valueField("ladder", "current", "Current", row, "current");
+    setUnitOptions(field.unit, "current", "A");
     field.fixedOutput = true;
     if (field.choice) field.choice.disabled = true;
     field.input.readOnly = true;
@@ -335,11 +371,10 @@
   function updatePower(group, power, range) {
     const description = "Power loss";
     const symbol = "P";
-    const choice = '<input class="calculate-choice" type="checkbox" checked disabled aria-label="Power is always calculated" title="Power is always calculated">';
     if (!groups[group].powerField) {
-      $(group + "-power").innerHTML = `<tr class="power-row"><td class="calculate-cell">${choice}</td><th scope="row"><span class="field-name"><span class="parameter-symbol">${symbol}</span><small>${description}</small></span></th>${valueMarkup(group, "power", description, "", "power", "W")}<td></td><td></td>${boundsMarkup(group, "power")}<td></td></tr>`;
-      const row = $(group + "-power").firstElementChild;
+      const row = $(group + "-power").querySelector("tr");
       const field = valueField(group, "power", description, row, "power");
+      setUnitOptions(field.unit, "power", "W");
       field.input.readOnly = true;
       field.input.tabIndex = -1;
       field.input.placeholder = "Calculate";
@@ -486,10 +521,8 @@
       } else {
         for (const field of state.fields.filter(field => field.resistor)) {
           $("ladder-" + field.key + "-voltage").textContent = "—";
-          if (field.key !== "r1") {
-            $("ladder-" + field.key + "-min").textContent = "—";
-            $("ladder-" + field.key + "-max").textContent = "—";
-          }
+          $("ladder-" + field.key + "-min").textContent = "—";
+          $("ladder-" + field.key + "-max").textContent = "—";
         }
         groups.ladder.currentField.value = null;
         groups.ladder.currentField.input.value = "";
@@ -511,41 +544,40 @@
     const unknown = groups[group].unknown;
     const formulas = {
       ohm: {
-        current: "I = V / R",
-        voltage: "V = I × R",
-        resistance: "R = V / I"
+        current: "I = U / R",
+        voltage: "U = I × R",
+        resistance: "R = U / I"
       },
       divider: {
-        vin: "V<sub>in</sub> = V<sub>out</sub> × (R₁ + R₂) / R₂",
-        vout: "V<sub>out</sub> = V<sub>in</sub> × R₂ / (R₁ + R₂)",
-        r1: "R₁ = R₂ × (V<sub>in</sub> / V<sub>out</sub> − 1)",
-        r2: "R₂ = R₁ × V<sub>out</sub> / (V<sub>in</sub> − V<sub>out</sub>)"
+        vin: "Uin = Uout × (R₁ + R₂) / R₂",
+        vout: "Uout = Uin × R₂ / (R₁ + R₂)",
+        r1: "R₁ = R₂ × (Uin / Uout − 1)",
+        r2: "R₂ = R₁ × Uout / (Uin − Uout)"
       },
       led: {
-        vin: "V<sub>in</sub> = V<sub>f</sub> + I<sub>LED</sub> × R",
-        vf: "V<sub>f</sub> = V<sub>in</sub> − I<sub>LED</sub> × R",
-        current: "I<sub>LED</sub> = (V<sub>in</sub> − V<sub>f</sub>) / R",
-        resistance: "R = (V<sub>in</sub> − V<sub>f</sub>) / I<sub>LED</sub>"
+        vin: "Uin = Uf + I × R",
+        vf: "Uf = Uin − I × R",
+        current: "I = (Uin − Uf) / R",
+        resistance: "R = (Uin − Uf) / I"
       }
     };
     if (group === "network") {
       const resistors = groups.network.fields.filter(field => !field.equivalent);
-      const symbol = field => "R<sub>" + field.label.slice(1) + "</sub>";
-      const terms = resistors.map(symbol);
+      const terms = resistors.map(field => field.label);
       if (unknown === "equivalent") return groups.network.mode === "parallel"
-        ? "R<sub>eq</sub> = 1 / (" + terms.map(term => "1 / " + term).join(" + ") + ")"
-        : "R<sub>eq</sub> = " + terms.join(" + ");
+        ? "Req = 1 / (" + terms.map(term => "1 / " + term).join(" + ") + ")"
+        : "Req = " + terms.join(" + ");
       const solved = resistors.find(field => field.key === unknown);
-      const known = resistors.filter(field => field !== solved).map(symbol);
+      const known = resistors.filter(field => field !== solved).map(field => field.label);
       return groups.network.mode === "parallel"
-        ? symbol(solved) + " = 1 / (1 / R<sub>eq</sub>" + known.map(term => " − 1 / " + term).join("") + ")"
-        : symbol(solved) + " = R<sub>eq</sub>" + known.map(term => " − " + term).join("");
+        ? solved.label + " = 1 / (1 / Req" + known.map(term => " − 1 / " + term).join("") + ")"
+        : solved.label + " = Req" + known.map(term => " − " + term).join("");
     }
     if (group === "ladder") {
       const resistors = groups.ladder.fields.filter(field => field.resistor);
-      const terms = resistors.map(field => "R<sub>" + field.label.slice(1) + "</sub>");
+      const terms = resistors.map(field => field.label);
       const sum = terms.join(" + ");
-      return "I = V / (" + sum + ")<br>Vᵢ = V × (Rᵢ + … + Rₙ) / (" + sum + ")<br>P = V × I";
+      return "I = U / (" + sum + ")";
     }
     return formulas[group][unknown];
   }
@@ -560,55 +592,52 @@
   function updateSchematic(group) {
     if (group === "ladder") {
       const resistors = groups.ladder.fields.filter(field => field.resistor);
-      const start = 45;
-      const step = 54;
-      const height = start + resistors.length * step + 48;
-      let drawing = `<svg viewBox="0 0 320 ${height}" role="img" aria-label="${resistors.length} resistors connected in series from supply to ground"><circle class="terminal accent-terminal" cx="150" cy="${start}" r="4"/><text class="accent-text" x="118" y="${start + 5}" text-anchor="end">V₁</text>`;
       resistors.forEach((field, index) => {
-        const y = start + index * step;
-        const bodyY = y + 14;
-        drawing += `<path class="wire" d="M150 ${y + 4}V${bodyY} M150 ${bodyY + 32}V${y + step - 1}"/><rect class="resistor-shape" x="140" y="${bodyY}" width="20" height="32" rx="2"/><text x="176" y="${bodyY + 21}">${field.label}</text>`;
-        if (index > 0) drawing += `<circle class="junction" cx="150" cy="${y}" r="2.5"/><text x="122" y="${y + 5}" text-anchor="end">V${index + 1}</text>`;
+        const part = $("ladder-schematic-r" + (index + 1));
+        if (part) {
+          part.removeAttribute("hidden");
+          part.querySelector("text").textContent = field.label;
+        }
       });
-      const groundY = start + resistors.length * step;
-      drawing += `<path class="wire" d="M132 ${groundY}H168 M138 ${groundY + 6}H162 M144 ${groundY + 12}H156"/><path class="current-arrow" d="M94 ${start + 18}V${groundY - 18}"/><text x="72" y="${start + step}">I</text></svg>`;
-      $("ladder-schematic").innerHTML = drawing;
-      $("ladder-formula").innerHTML = calculationFormula("ladder");
+      for (let index = resistors.length; index < 6; index++) {
+        const part = $("ladder-schematic-r" + (index + 1));
+        if (part) part.setAttribute("hidden", "");
+      }
+      const groundY = 45 + resistors.length * 54;
+      $("ladder-ground").setAttribute("transform", "translate(0 " + groundY + ")");
+      $("ladder-schematic-svg").setAttribute("viewBox", "0 0 320 " + (groundY + 18));
+      $("ladder-current-formula").textContent = calculationFormula("ladder");
     } else if (group === "network") {
       const state = groups.network;
       const resistors = state.fields.filter(field => !field.equivalent);
-      const n = resistors.length;
-      let drawing;
-      if (state.mode === "parallel") {
-        const width = Math.max(320, n * 68);
-        const first = 60;
-        const last = width - 60;
-        drawing = `<svg viewBox="0 0 ${width} 250" role="img" aria-label="${n} resistors connected in parallel"><path class="wire" d="M25 67H${last} M60 187H${width - 25}"/><circle class="terminal" cx="25" cy="67" r="4"/><circle class="terminal" cx="${width - 25}" cy="187" r="4"/>`;
-        resistors.forEach((field, i) => {
-          const x = first + i * (last - first) / (n - 1);
-          drawing += `<path class="wire" d="M${x} 67V104 M${x} 149V187"/><rect class="resistor-shape" x="${x - 10}" y="104" width="20" height="45" rx="2"/><circle class="junction" cx="${x}" cy="67" r="2.5"/><circle class="junction" cx="${x}" cy="187" r="2.5"/><text x="${x}" y="210" text-anchor="middle">${field.label}</text>`;
-        });
-        drawing += "</svg>";
-      } else {
-        drawing = `<svg viewBox="0 0 320 270" role="img" aria-label="${n} resistors connected in series"><circle class="terminal" cx="117" cy="16" r="4"/><circle class="terminal" cx="117" cy="254" r="4"/>`;
-        const step = 226 / n;
-        resistors.forEach((field, i) => {
-          const y = 22 + i * step;
-          const h = Math.min(37, step - 10);
-          drawing += `<path class="wire" d="M117 ${i === 0 ? 20 : y - 5}V${y + 3} M117 ${y + 3 + h}V${i === n - 1 ? 250 : y + step - 5}"/><rect class="resistor-shape" x="107" y="${y + 3}" width="20" height="${h}" rx="2"/><text x="146" y="${y + h / 2 + 7}">${field.label}</text>`;
-        });
-        drawing += "</svg>";
+      $("network-schematic-parallel").toggleAttribute("hidden", state.mode !== "parallel");
+      $("network-schematic-series").toggleAttribute("hidden", state.mode !== "series");
+      $("network-series-end").setAttribute("cy", String(16 + resistors.length * 38));
+      $("network-schematic-series").setAttribute("viewBox", "0 0 320 " + (32 + resistors.length * 38));
+      resistors.forEach((field, index) => {
+        for (const mode of ["parallel", "series"]) {
+          const label = $("network-schematic-" + mode + "-r" + (index + 1));
+          if (label) {
+            label.textContent = field.label;
+            label.closest("g").removeAttribute("hidden");
+          }
+        }
+      });
+      for (let index = resistors.length; index < 6; index++) {
+        for (const mode of ["parallel", "series"]) {
+          const part = $("network-schematic-" + mode + "-r" + (index + 1));
+          if (part) part.closest("g").setAttribute("hidden", "");
+        }
       }
-      $("network-schematic").innerHTML = drawing;
-      $("network-formula").innerHTML = calculationFormula("network");
+      $("network-formula").textContent = calculationFormula("network");
     } else if (group === "divider") {
       for (const key of ["r1", "r2"]) {
         $("diagram-divider-" + key).textContent = key.toUpperCase();
       }
-      $("panel-divider").querySelector(".formula").innerHTML = calculationFormula("divider");
+      $("panel-divider").querySelector(".formula").textContent = calculationFormula("divider");
     } else {
       $("diagram-" + group + "-r").textContent = "R";
-      $("panel-" + group).querySelector(".formula").innerHTML = calculationFormula(group);
+      $("panel-" + group).querySelector(".formula").textContent = calculationFormula(group);
     }
   }
 
@@ -625,6 +654,19 @@
     if (groups[group].fields.filter(f => f.resistor && !f.equivalent).length <= 2) return;
     field.row.remove();
     groups[group].fields = groups[group].fields.filter(f => f !== field);
+    groups[group].fields.filter(f => f.resistor && !f.equivalent).forEach((resistor, index) => {
+      const label = "R" + (index + 1);
+      resistor.label = label;
+      resistor.row.querySelector(".parameter-symbol").textContent = label;
+      resistor.choice.setAttribute("aria-label", "Calculate " + label);
+      if (group === "network") resistor.choice.title = "Calculate " + label;
+      resistor.input.setAttribute("aria-label", label + " resistance");
+      resistor.unit.setAttribute("aria-label", label + " unit");
+      resistor.tolerance.setAttribute("aria-label", label + " tolerance");
+      if (group === "ladder") {
+        for (const bound of ["min", "max"]) resistor.row.querySelector(".bound-" + bound).hidden = index === 0;
+      }
+    });
     updateResistorButtons(group);
     if (groups[group].unknown === field.key) {
       selectCalculation(group, group === "network" ? networkEquivalent : groups.ladder.fields.find(f => f.key === "voltage"));
@@ -646,19 +688,9 @@
   addResistance("divider", "r1", "R1", "Upper", "10", "kΩ", 1, "divider-resistors");
   addResistance("divider", "r2", "R2", "Lower", "10", "kΩ", 1, "divider-resistors");
   addScalar("divider", "vout", "Output voltage", "", "", "V", "divider-vout");
-  const dividerCurrent = addScalar("divider", "current", "Current", "", "", "A", "divider-current");
-  dividerCurrent.fixedOutput = true;
-  dividerCurrent.choice.checked = true;
-  dividerCurrent.choice.disabled = true;
-  dividerCurrent.choice.title = "Current is always calculated";
-  dividerCurrent.input.readOnly = true;
-  dividerCurrent.input.tabIndex = -1;
-  dividerCurrent.input.placeholder = "Calculate";
-  dividerCurrent.unit.disabled = true;
-  for (const bound of ["min", "max"]) {
-    $("divider-current-" + bound).parentElement.hidden = true;
-  }
-  addLadderScalar("ladder", "voltage", "Supply voltage", "", "12", "V", "voltage", "ladder-voltage", false);
+  const dividerCurrent = valueField("divider", "current", "Current", $("divider-current").querySelector("tr"), "current");
+  setUnitOptions(dividerCurrent.unit, "current", "A");
+  addLadderScalar("ladder", "voltage", "Supply voltage", "", "12", "V", "voltage", "ladder-voltage");
   addLadderResistance("r1", "R1", "1", 1, "ladder-resistors");
   addLadderResistance("r2", "R2", "1", 1, "ladder-resistors");
   addLadderCurrent();
@@ -679,7 +711,7 @@
     const count = groups.network.fields.filter(f => !f.equivalent).length;
     if (count >= 6) return;
     const key = "r" + groups.network.nextId++;
-    addResistance("network", key, key.toUpperCase(), "", "1", "kΩ", 5, "network-resistors");
+    addResistance("network", key, "R" + (count + 1), "", "1", "kΩ", 5, "network-resistors");
     updateResistorButtons();
     markStale("network");
     calculate("network", false);
@@ -688,7 +720,7 @@
     const count = groups.ladder.fields.filter(field => field.resistor).length;
     if (count >= 6) return;
     const key = "r" + groups.ladder.nextId++;
-    addLadderResistance(key, key.toUpperCase(), "1", 1, "ladder-resistors");
+    addLadderResistance(key, "R" + (count + 1), "1", 1, "ladder-resistors");
     updateResistorButtons("ladder");
     markStale("ladder");
     calculate("ladder", false);

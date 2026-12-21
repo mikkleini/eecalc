@@ -54,15 +54,15 @@
               <tbody id="ohm-resistor"></tbody>
               <tbody id="ohm-current"></tbody>
               <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
-              <tbody id="ohm-power" aria-live="polite" title="Resistor dissipation. Min and max values assume the other circuit parameters remain fixed."></tbody>
+              <tbody id="ohm-power" aria-live="polite" title="Resistor dissipation."><tr class="power-row"><td class="calculate-cell"><input class="calculate-choice" type="checkbox" checked disabled aria-label="Power is always calculated"></td><th scope="row"><span class="field-name"><span class="parameter-symbol">P</span><small>Power loss</small></span></th><td><input id="ohm-power-value" class="value-input" type="text" size="10" readonly tabindex="-1" placeholder="Calculate" aria-label="Power loss"></td><td><select id="ohm-power-unit" class="unit-select" aria-label="Power loss unit"></select></td><td></td><td></td><td><output class="table-output" id="ohm-power-min">—</output></td><td><output class="table-output" id="ohm-power-max">—</output></td><td></td></tr></tbody>
             </table>
           </div>
           <div class="form-bottom"><span id="ohm-status" class="calculation-status" role="status"></span></div>
           <div id="ohm-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card">
-          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Voltage source connected across a resistor with current flowing through it"><defs><marker id="ohm-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="currentColor"/></marker></defs><path class="wire" d="M80 40H220V102 M220 148V210H80V148 M80 102V40"/><circle class="resistor-shape" cx="80" cy="125" r="23"/><path class="wire" d="M74 113H86 M80 107V119 M74 137H86"/><rect class="resistor-shape" x="209" y="102" width="22" height="46" rx="2"/><path class="current-arrow" d="M130 28H170" marker-end="url(#ohm-arrow)"/><text x="144" y="20">I</text><text x="28" y="130">V</text><text x="246" y="130" id="diagram-ohm-r">R</text></svg></div>
-          <div class="formula">V = I × R, &nbsp;P = V × I</div>
+          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Voltage source connected across a resistor with current flowing through it"><defs><marker id="ohm-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="currentColor"/></marker></defs><path class="wire" d="M80 40H220V102 M220 148V210H80V148 M80 102V40"/><circle class="resistor-shape" cx="80" cy="125" r="23"/><path class="wire" d="M74 113H86 M80 107V119 M74 137H86"/><rect class="resistor-shape" x="209" y="102" width="22" height="46" rx="2"/><path class="current-arrow" d="M130 28H170" marker-end="url(#ohm-arrow)"/><text x="144" y="20">I</text><text x="28" y="130">U</text><text x="246" y="130" id="diagram-ohm-r">R</text></svg></div>
+          <div class="formula">U = I × R, &nbsp;P = U × I</div>
         </aside>
       </div>
     </section>
@@ -84,7 +84,30 @@
           <div class="form-bottom"><span id="network-status" class="calculation-status" role="status"></span></div>
           <div id="network-error" class="error-message" role="alert" hidden></div>
         </form>
-        <aside class="schematic-card"><div id="network-schematic" class="schematic"></div><div class="formula" id="network-formula"></div></aside>
+        <aside class="schematic-card">
+          <div id="network-schematic" class="schematic">
+            <svg id="network-schematic-parallel" viewBox="0 0 320 250" role="img" aria-label="Resistors connected in parallel">
+              <path class="wire" d="M25 67H295 M60 187H295"/>
+              <circle class="terminal" cx="25" cy="67" r="4"/><circle class="terminal" cx="295" cy="187" r="4"/>
+              <g id="network-schematic-parallel-r1-group"><path class="wire" d="M60 67V104 M60 149V187"/><rect class="resistor-shape" x="50" y="104" width="20" height="45" rx="2"/><text id="network-schematic-parallel-r1" x="60" y="210" text-anchor="middle">R1</text></g>
+              <g id="network-schematic-parallel-r2-group"><path class="wire" d="M107 67V104 M107 149V187"/><rect class="resistor-shape" x="97" y="104" width="20" height="45" rx="2"/><text id="network-schematic-parallel-r2" x="107" y="210" text-anchor="middle">R2</text></g>
+              <g id="network-schematic-parallel-r3-group"><path class="wire" d="M154 67V104 M154 149V187"/><rect class="resistor-shape" x="144" y="104" width="20" height="45" rx="2"/><text id="network-schematic-parallel-r3" x="154" y="210" text-anchor="middle">R3</text></g>
+              <g id="network-schematic-parallel-r4-group"><path class="wire" d="M201 67V104 M201 149V187"/><rect class="resistor-shape" x="191" y="104" width="20" height="45" rx="2"/><text id="network-schematic-parallel-r4" x="201" y="210" text-anchor="middle">R4</text></g>
+              <g id="network-schematic-parallel-r5-group"><path class="wire" d="M248 67V104 M248 149V187"/><rect class="resistor-shape" x="238" y="104" width="20" height="45" rx="2"/><text id="network-schematic-parallel-r5" x="248" y="210" text-anchor="middle">R5</text></g>
+              <g id="network-schematic-parallel-r6-group"><path class="wire" d="M295 67V104 M295 149V187"/><rect class="resistor-shape" x="285" y="104" width="20" height="45" rx="2"/><text id="network-schematic-parallel-r6" x="295" y="210" text-anchor="middle">R6</text></g>
+            </svg>
+            <svg id="network-schematic-series" viewBox="0 0 320 270" role="img" aria-label="Resistors connected in series" hidden>
+              <circle class="terminal" cx="117" cy="16" r="4"/><circle id="network-series-end" class="terminal" cx="117" cy="244" r="4"/>
+              <g id="network-schematic-series-r1-group"><path class="wire" d="M117 16V25 M117 45V54"/><text id="network-schematic-series-r1" x="146" y="41">R1</text><rect class="resistor-shape" x="107" y="25" width="20" height="20" rx="2"/></g>
+              <g id="network-schematic-series-r2-group"><path class="wire" d="M117 54V63 M117 83V92"/><text id="network-schematic-series-r2" x="146" y="79">R2</text><rect class="resistor-shape" x="107" y="63" width="20" height="20" rx="2"/></g>
+              <g id="network-schematic-series-r3-group"><path class="wire" d="M117 92V101 M117 121V130"/><text id="network-schematic-series-r3" x="146" y="117">R3</text><rect class="resistor-shape" x="107" y="101" width="20" height="20" rx="2"/></g>
+              <g id="network-schematic-series-r4-group"><path class="wire" d="M117 130V139 M117 159V168"/><text id="network-schematic-series-r4" x="146" y="155">R4</text><rect class="resistor-shape" x="107" y="139" width="20" height="20" rx="2"/></g>
+              <g id="network-schematic-series-r5-group"><path class="wire" d="M117 168V177 M117 197V206"/><text id="network-schematic-series-r5" x="146" y="193">R5</text><rect class="resistor-shape" x="107" y="177" width="20" height="20" rx="2"/></g>
+              <g id="network-schematic-series-r6-group"><path class="wire" d="M117 206V215 M117 235V244"/><text id="network-schematic-series-r6" x="146" y="231">R6</text><rect class="resistor-shape" x="107" y="215" width="20" height="20" rx="2"/></g>
+            </svg>
+          </div>
+          <div class="formula" id="network-formula"></div>
+        </aside>
       </div>
     </section>
 
@@ -99,16 +122,16 @@
               <tbody id="divider-resistors"></tbody>
               <tbody id="divider-vout"></tbody>
               <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
-              <tbody id="divider-current" aria-live="polite"></tbody>
-              <tbody id="divider-power" aria-live="polite" title="Power loss. Min and max values include both resistor tolerances."></tbody>
+              <tbody id="divider-current" aria-live="polite"><tr class="power-row"><td class="calculate-cell"><input class="calculate-choice" type="checkbox" checked disabled aria-label="Current is always calculated"></td><th scope="row"><span class="field-name"><span class="parameter-symbol">I</span><small>Current</small></span></th><td><input id="divider-current-value" class="value-input" type="text" size="10" readonly tabindex="-1" placeholder="Calculate" aria-label="Current"></td><td><select id="divider-current-unit" class="unit-select" aria-label="Current unit"></select></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+              <tbody id="divider-power" aria-live="polite" title="Power loss."><tr class="power-row"><td class="calculate-cell"><input class="calculate-choice" type="checkbox" checked disabled aria-label="Power is always calculated"></td><th scope="row"><span class="field-name"><span class="parameter-symbol">P</span><small>Power loss</small></span></th><td><input id="divider-power-value" class="value-input" type="text" size="10" readonly tabindex="-1" placeholder="Calculate" aria-label="Power loss"></td><td><select id="divider-power-unit" class="unit-select" aria-label="Power loss unit"></select></td><td></td><td></td><td><output class="table-output" id="divider-power-min">—</output></td><td><output class="table-output" id="divider-power-max">—</output></td><td></td></tr></tbody>
             </table>
           </div>
           <div class="form-bottom"><span id="divider-status" class="calculation-status" role="status"></span></div>
           <div id="divider-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card">
-          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Voltage divider: input connected through upper resistor R1 to output, then lower resistor R2 to ground"><path class="wire" d="M75 30H148V61 M148 106V141 M148 186V219 M148 124H251"/><rect class="resistor-shape" x="137" y="61" width="22" height="45" rx="2"/><rect class="resistor-shape" x="137" y="141" width="22" height="45" rx="2"/><path class="wire" d="M130 219H166 M136 225H160 M143 231H153"/><circle class="terminal" cx="75" cy="30" r="4"/><circle class="terminal accent-terminal" cx="251" cy="124" r="4"/><circle class="junction" cx="148" cy="124" r="3"/><text x="69" y="18">V in</text><text x="181" y="88" id="diagram-divider-r1">R1</text><text x="181" y="170" id="diagram-divider-r2">R2</text><text class="accent-text" x="225" y="109">V out</text></svg></div>
-          <div class="formula" title="Unloaded divider">V<sub>out</sub> = V<sub>in</sub> × R₂ / (R₁ + R₂)</div>
+          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Voltage divider: input connected through upper resistor R1 to output, then lower resistor R2 to ground"><path class="wire" d="M75 30H148V61 M148 106V141 M148 186V219 M148 124H251"/><rect class="resistor-shape" x="137" y="61" width="22" height="45" rx="2"/><rect class="resistor-shape" x="137" y="141" width="22" height="45" rx="2"/><path class="wire" d="M130 219H166 M136 225H160 M143 231H153"/><circle class="terminal" cx="75" cy="30" r="4"/><circle class="terminal accent-terminal" cx="251" cy="124" r="4"/><circle class="junction" cx="148" cy="124" r="3"/><text x="69" y="18">U in</text><text x="181" y="88" id="diagram-divider-r1">R1</text><text x="181" y="170" id="diagram-divider-r2">R2</text><text class="accent-text" x="225" y="109">U out</text></svg></div>
+          <div class="formula" title="Unloaded divider">U<sub>out</sub> = U<sub>in</sub> × R₂ / (R₁ + R₂)</div>
         </aside>
       </div>
     </section>
@@ -119,21 +142,35 @@
           <div class="resistor-table-wrap">
             <table class="parameter-table ladder-table" id="ladder-table" aria-label="Resistor ladder parameters">
               <colgroup><col class="calculate-column"><col class="parameter-column"><col class="ladder-value-column"><col class="tolerance-column"><col class="nearest-column"><col class="ladder-voltage-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
-              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">V</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></thead>
+              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">U</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></thead>
               <tbody id="ladder-voltage"></tbody>
               <tbody id="ladder-resistors"></tbody>
               <tbody><tr><td colspan="9"><div class="resistor-actions"><button type="button" id="ladder-add-resistor" class="text-button">+ Add resistor</button><span id="ladder-resistor-count">2 of 6</span></div></td></tr></tbody>
-              <tbody id="ladder-current"></tbody>
+              <tbody id="ladder-current"><tr class="power-row"><td class="calculate-cell"><input class="calculate-choice" type="checkbox" checked disabled aria-label="Current is always calculated"></td><th scope="row"><span class="field-name"><span class="parameter-symbol">I</span><small>Current</small></span></th><td><div class="value-unit-field"><input id="ladder-current-value" class="value-input" type="text" size="10" readonly tabindex="-1" placeholder="Calculate" aria-label="Current"><select id="ladder-current-unit" class="unit-select" aria-label="Current unit"></select></div></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
               <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th></th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
-              <tbody id="ladder-power" aria-live="polite"></tbody>
+              <tbody id="ladder-power" aria-live="polite"><tr class="power-row"><td class="calculate-cell"><input class="calculate-choice" type="checkbox" checked disabled aria-label="Power is always calculated"></td><th scope="row"><span class="field-name"><span class="parameter-symbol">P</span><small>Power loss</small></span></th><td><div class="value-unit-field"><input id="ladder-power-value" class="value-input" type="text" size="10" readonly tabindex="-1" placeholder="Calculate" aria-label="Power loss"><select id="ladder-power-unit" class="unit-select" aria-label="Power loss unit"></select></div></td><td></td><td></td><td></td><td><output class="table-output" id="ladder-power-min">—</output></td><td><output class="table-output" id="ladder-power-max">—</output></td><td></td></tr></tbody>
             </table>
           </div>
           <div class="form-bottom"><span id="ladder-status" class="calculation-status" role="status"></span></div>
           <div id="ladder-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card">
-          <div id="ladder-schematic" class="schematic"></div>
-          <div class="formula" id="ladder-formula"></div>
+          <div id="ladder-schematic" class="schematic">
+            <svg id="ladder-schematic-svg" viewBox="0 0 320 171" role="img" aria-label="Resistors connected in a series ladder, referenced to 0 V">
+              <circle class="terminal accent-terminal" cx="150" cy="45" r="4"/><text class="accent-text" x="118" y="50" text-anchor="end">U1</text>
+              <g id="ladder-schematic-r1"><path class="wire" d="M150 49V59 M150 91V99"/><rect class="resistor-shape" x="140" y="59" width="20" height="32" rx="2"/><text x="176" y="80">R1</text></g>
+              <g id="ladder-schematic-r2"><circle class="junction" cx="150" cy="99" r="2.5"/><path class="wire" d="M150 103V113 M150 145V153"/><rect class="resistor-shape" x="140" y="113" width="20" height="32" rx="2"/><text x="176" y="134">R2</text><text class="accent-text" x="118" y="104" text-anchor="end">U2</text></g>
+              <g id="ladder-schematic-r3"><circle class="junction" cx="150" cy="153" r="2.5"/><path class="wire" d="M150 157V167 M150 199V207"/><rect class="resistor-shape" x="140" y="167" width="20" height="32" rx="2"/><text x="176" y="188">R3</text><text class="accent-text" x="118" y="158" text-anchor="end">U3</text></g>
+              <g id="ladder-schematic-r4"><circle class="junction" cx="150" cy="207" r="2.5"/><path class="wire" d="M150 211V221 M150 253V261"/><rect class="resistor-shape" x="140" y="221" width="20" height="32" rx="2"/><text x="176" y="242">R4</text><text class="accent-text" x="118" y="212" text-anchor="end">U4</text></g>
+              <g id="ladder-schematic-r5"><circle class="junction" cx="150" cy="261" r="2.5"/><path class="wire" d="M150 265V275 M150 307V315"/><rect class="resistor-shape" x="140" y="275" width="20" height="32" rx="2"/><text x="176" y="296">R5</text><text class="accent-text" x="118" y="266" text-anchor="end">U5</text></g>
+              <g id="ladder-schematic-r6"><circle class="junction" cx="150" cy="315" r="2.5"/><path class="wire" d="M150 319V329 M150 361V369"/><rect class="resistor-shape" x="140" y="329" width="20" height="32" rx="2"/><text x="176" y="350">R6</text><text class="accent-text" x="118" y="320" text-anchor="end">U6</text></g>
+              <g id="ladder-ground" transform="translate(0 153)"><circle class="terminal" cx="150" cy="0" r="4"/><text x="118" y="5" text-anchor="end">0 V</text></g>
+            </svg>
+          </div>
+          <div class="formula" id="ladder-formula">
+            <div id="ladder-current-formula"></div>
+            <div>Uᵢ = <span class="summation" role="img" aria-label="sum from x equals i to n"><span class="summation-limit">n</span><span class="summation-symbol">∑</span><span class="summation-limit">x = i</span></span> (I × Rₓ)</div>
+          </div>
         </aside>
       </div>
     </section>
@@ -150,18 +187,59 @@
               <tbody id="led-current"></tbody>
               <tbody id="led-resistor"></tbody>
               <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
-              <tbody id="led-power" aria-live="polite" title="Resistor dissipation, not a component rating. Min and max values assume the other circuit parameters remain fixed."></tbody>
+              <tbody id="led-power" aria-live="polite" title="Resistor dissipation."><tr class="power-row"><td class="calculate-cell"><input class="calculate-choice" type="checkbox" checked disabled aria-label="Power is always calculated"></td><th scope="row"><span class="field-name"><span class="parameter-symbol">P</span><small>Power loss</small></span></th><td><input id="led-power-value" class="value-input" type="text" size="10" readonly tabindex="-1" placeholder="Calculate" aria-label="Power loss"></td><td><select id="led-power-unit" class="unit-select" aria-label="Power loss unit"></select></td><td></td><td></td><td><output class="table-output" id="led-power-min">—</output></td><td><output class="table-output" id="led-power-max">—</output></td><td></td></tr></tbody>
             </table>
           </div>
           <div class="form-bottom"><span id="led-status" class="calculation-status" role="status"></span></div>
           <div id="led-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card">
-          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Supply voltage through current-limiting resistor and LED to ground"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="currentColor"/></marker></defs><path class="wire" d="M77 35H145V63 M145 109V142 M145 174V217"/><circle class="terminal" cx="77" cy="35" r="4"/><rect class="resistor-shape" x="134" y="63" width="22" height="46" rx="2"/><path class="led-shape" d="M130 143L160 143L145 169Z"/><path class="wire" d="M130 171H160 M127 217H163 M134 223H156 M140 229H150"/><path class="led-rays" d="M165 145L184 126" marker-end="url(#arrow)"/><path class="led-rays" d="M172 158L191 139" marker-end="url(#arrow)"/><text x="69" y="23">V in</text><text x="180" y="90" id="diagram-led-r">R</text><text x="194" y="177">LED / V<tspan baseline-shift="sub">f</tspan></text><path class="current-arrow" d="M104 120V162" marker-end="url(#arrow)"/><text x="81" y="148">I</text></svg></div>
-          <div class="formula">R = (V<sub>in</sub> − V<sub>f</sub>) / I<sub>LED</sub></div>
+          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Supply voltage through current-limiting resistor and LED to ground"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="currentColor"/></marker></defs><path class="wire" d="M77 35H145V63 M145 109V142 M145 174V217"/><circle class="terminal" cx="77" cy="35" r="4"/><rect class="resistor-shape" x="134" y="63" width="22" height="46" rx="2"/><path class="led-shape" d="M130 143L160 143L145 169Z"/><path class="wire" d="M130 171H160 M127 217H163 M134 223H156 M140 229H150"/><path class="led-rays" d="M165 145L184 126" marker-end="url(#arrow)"/><path class="led-rays" d="M172 158L191 139" marker-end="url(#arrow)"/><text x="69" y="23">U in</text><text x="180" y="90" id="diagram-led-r">R</text><text x="194" y="177">U<tspan baseline-shift="sub">f</tspan></text><path class="current-arrow" d="M104 120V162" marker-end="url(#arrow)"/><text x="81" y="148">I</text></svg></div>
+          <div class="formula">R = (U<sub>in</sub> − U<sub>f</sub>) / I</div>
         </aside>
       </div>
     </section>
+    <template id="template-scalar-row">
+      <tr class="scalar-row">
+        <td class="calculate-cell"><input class="calculate-choice" type="checkbox"></td>
+        <th scope="row"><label class="field-name"><span class="parameter-symbol"></span><small></small></label></th>
+        <td><input class="value-input" type="text" inputmode="decimal" size="10" autocomplete="off" spellcheck="false"></td>
+        <td><select class="unit-select"></select></td><td></td><td></td>
+        <td><output class="table-output bound-min">—</output></td><td><output class="table-output bound-max">—</output></td><td></td>
+      </tr>
+    </template>
+    <template id="template-resistor-row">
+      <tr class="resistor-row">
+        <td class="calculate-cell"><input class="calculate-choice" type="checkbox"></td>
+        <th scope="row"><label class="field-name"><span class="parameter-symbol"></span><small></small></label></th>
+        <td><input class="value-input" type="text" inputmode="decimal" size="10" autocomplete="off" spellcheck="false"></td>
+        <td><select class="unit-select"></select></td>
+        <td><select class="tolerance-select"></select><output class="table-output tolerance-output" hidden>—</output></td>
+        <td><div class="suggestion-choice"><input class="suggestion" type="text" readonly tabindex="-1" placeholder="—"><button class="pick-suggestion" type="button" data-choice="selected" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button></div></td>
+        <td><output class="table-output bound-min">—</output></td><td><output class="table-output bound-max">—</output></td>
+        <td><button class="delete-resistor" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17"/></svg></button></td>
+      </tr>
+    </template>
+    <template id="template-ladder-scalar-row">
+      <tr class="scalar-row">
+        <td class="calculate-cell"><input class="calculate-choice" type="checkbox"></td>
+        <th scope="row"><label class="field-name"><span class="parameter-symbol"></span><small></small></label></th>
+        <td><div class="value-unit-field"><input class="value-input" type="text" inputmode="decimal" size="10" autocomplete="off" spellcheck="false"><select class="unit-select"></select></div></td>
+        <td></td><td></td><td></td><td></td><td></td><td></td>
+      </tr>
+    </template>
+    <template id="template-ladder-resistor-row">
+      <tr class="resistor-row">
+        <td class="calculate-cell"><input class="calculate-choice" type="checkbox"></td>
+        <th scope="row"><label class="field-name"><span class="parameter-symbol"></span><small></small></label></th>
+        <td><div class="value-unit-field"><input class="value-input" type="text" inputmode="decimal" size="10" autocomplete="off" spellcheck="false"><select class="unit-select"></select></div></td>
+        <td><select class="tolerance-select"></select></td>
+        <td><div class="suggestion-choice"><input class="suggestion" type="text" readonly tabindex="-1" placeholder="—"><button class="pick-suggestion" type="button" data-choice="selected" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button></div></td>
+        <td><output class="table-output node-voltage">—</output></td>
+        <td><output class="table-output bound-min">—</output></td><td><output class="table-output bound-max">—</output></td>
+        <td><button class="delete-resistor" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H20 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17"/></svg></button></td>
+      </tr>
+    </template>
     <footer class="page-footer">
       Unit suffix keys: n (nano), μ or u (micro), m (milli), k (kilo), M (mega), G (giga). R, V or A selects the base unit (Ω, V, A). Typing a suffix selects the unit without adding it to the value. Suffixes are case-sensitive.
       <br/>

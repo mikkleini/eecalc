@@ -115,6 +115,9 @@ select { padding: 6px; }
 .schematic text { fill: var(--muted); font-size: 16px; font-family: Consolas, monospace; }
 .schematic .accent-text { fill: var(--accent); }
 .formula { text-align: center; padding: 12px 0 0; border-top: 1px solid var(--border); font-family: Georgia, serif; overflow-wrap: anywhere; }
+.summation { display: inline-grid; vertical-align: middle; text-align: center; line-height: 1; }
+.summation-limit { font-size: .65em; }
+.summation-symbol { font-size: 1.6em; line-height: .85; }
 .led-shape { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
 .led-rays { fill: none; stroke: var(--accent); color: var(--accent); stroke-width: 1.4; }
 .current-arrow { fill: none; stroke: var(--muted); color: var(--muted); stroke-width: 1.2; }

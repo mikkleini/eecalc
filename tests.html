@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bench — Calculation tests</title>
+  <title>Bench — Tests</title>
   <style>
     body { font: 14px/1.7 Consolas, monospace; max-width: 1000px; margin: 40px auto; padding: 0 20px; background: #f7f8fa; color: #202a39; }
     .pass { color: #237b61; } .fail { color: #b83440; }
@@ -11,8 +11,8 @@
   <script src="calculations.js"></script>
 </head>
 <body>
-  <h1>Bench calculation tests</h1>
-  <p>No server, dependencies or build step required. Open this page to rerun.</p>
+  <h1>Bench tests</h1>
+  <p>Open this page to rerun. Some browsers require a local server for the application tests.</p>
   <div id="results"></div>
   <script>
     "use strict";
@@ -260,6 +260,19 @@
       equal(m.engineering(.06, "power"), "60 mW");
       equal(m.engineering(0, "voltage"), "0 V");
     });
+    test("Resistance limits validate values and tolerance", () => {
+      const bounds = m.limits(100, 5);
+      near(bounds.min, 95); near(bounds.max, 105);
+      for (const percent of [-1, 100, NaN]) throws(() => m.limits(100, percent));
+      throws(() => m.limits(0, 5));
+    });
+    test("Number and input formatting reject nonfinite results", () => {
+      equal(m.formatNumber(1.23456789, 4), "1.235");
+      equal(m.formatNumber(0), "0");
+      throws(() => m.formatInput(Infinity));
+      throws(() => m.engineering(Infinity));
+      throws(() => m.engineeringUnit(NaN, m.quantityUnits.voltage));
+    });
     test("Every quantity uses the same nano-to-giga units", () => {
       for (const options of Object.values(m.quantityUnits)) equal(options.map(unit => unit.suffix).join(","), "n,μ,m,,k,M,G");
       equal(m.engineering(3e-9), "3 nΩ");
@@ -301,18 +314,303 @@
       near(result.ranges.current.min, 5 / 1050); near(result.ranges.current.max, 5 / 950);
       near(result.powerRange.min, 25 / 1050); near(result.powerRange.max, 25 / 950);
     });
-    const output = document.getElementById("results");
-    for (const result of results) {
-      const line = document.createElement("div");
-      line.className = result.pass ? "pass" : "fail";
-      line.textContent = (result.pass ? "PASS " : "FAIL ") + result.name + (result.error ? ": " + result.error : "");
-      output.append(line);
+    async function uiTest(name, fn) {
+      const frame = document.createElement("iframe");
+      frame.hidden = true;
+      try {
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("Application did not load")), 10000);
+          frame.onload = () => { clearTimeout(timeout); resolve(); };
+          frame.onerror = () => { clearTimeout(timeout); reject(new Error("Application could not be loaded")); };
+          frame.src = "index.html";
+          document.body.append(frame);
+        });
+        const doc = frame.contentDocument;
+        if (!doc) throw new Error("Cannot access the application; try opening the tests through a local server");
+        if (!doc.getElementById("ohm-current-value")) throw new Error("Application did not initialize");
+        const errors = [];
+        frame.contentWindow.addEventListener("error", event => errors.push(event.message));
+        test(name, () => {
+          fn(doc, frame.contentWindow);
+          if (errors.length) throw new Error(errors.join("; "));
+        });
+      } catch (error) {
+        results.push({ name, pass: false, error: error.message });
+      } finally {
+        frame.remove();
+      }
     }
-    const failed = results.filter(result => !result.pass);
-    const summary = document.createElement("h2");
-    summary.textContent = (results.length - failed.length) + "/" + results.length + " passed";
-    output.prepend(summary);
-    globalThis.testResults = { total: results.length, failed, passed: results.length - failed.length };
+
+    function setValue(doc, id, value) {
+      const element = doc.getElementById(id);
+      element.value = value;
+      element.dispatchEvent(new doc.defaultView.Event("input", { bubbles: true }));
+    }
+
+    function changeUnit(doc, id, index) {
+      const element = doc.getElementById(id);
+      element.selectedIndex = index;
+      element.dispatchEvent(new doc.defaultView.Event("change", { bubbles: true }));
+    }
+
+    async function runApplicationTests() {
+      await uiTest("All calculators initialize with calculated values and voltage symbols", doc => {
+        for (const [id, quantity, expected] of [
+          ["ohm-current", "current", .005], ["ohm-power", "power", .025],
+          ["network-equivalent", "resistance", 500], ["divider-vout", "voltage", 6],
+          ["divider-current", "current", .0006], ["ladder-current", "current", .006],
+          ["ladder-power", "power", .072], ["led-resistance", "resistance", 150]
+        ]) {
+          const input = doc.getElementById(id + "-value");
+          const unit = doc.getElementById(id + "-unit");
+          near(m.parseQuantity(input.value, unit.value, quantity).value, expected, id);
+        }
+        equal(doc.querySelector("#ohm-voltage .parameter-symbol").textContent, "U");
+        equal(doc.querySelector("#divider-vout .parameter-symbol").textContent, "Uout");
+        equal(doc.querySelector("#led-vf .parameter-symbol").textContent, "Uf");
+        equal(doc.getElementById("ohm-voltage-unit").selectedOptions[0].textContent, "V");
+        equal(doc.getElementById("ohm-voltage-min").parentElement.hidden, true);
+        equal(doc.getElementById("ohm-current-min").parentElement.hidden, false);
+      });
+
+      await uiTest("Input validation, unit changes and calculation selection update outputs", doc => {
+        setValue(doc, "ohm-voltage-value", "invalid");
+        equal(doc.getElementById("ohm-voltage-value").getAttribute("aria-invalid"), "true");
+        equal(doc.getElementById("ohm-error").hidden, false);
+        equal(doc.getElementById("ohm-current-value").value, "");
+        setValue(doc, "ohm-voltage-value", "10");
+        equal(doc.getElementById("ohm-error").hidden, true);
+        near(m.parseQuantity(doc.getElementById("ohm-current-value").value, doc.getElementById("ohm-current-unit").value, "current").value, .01);
+        changeUnit(doc, "ohm-power-unit", 3);
+        near(Number(doc.getElementById("ohm-power-value").value), .1);
+        equal(doc.getElementById("ohm-power-min").textContent.endsWith(" W"), true);
+        doc.getElementById("ohm-voltage-calculate").click();
+        equal(doc.getElementById("ohm-current-min").parentElement.hidden, true);
+        equal(doc.getElementById("ohm-voltage-min").parentElement.hidden, false);
+        equal(doc.querySelector("#panel-ohm .formula").textContent, "U = I × R");
+      });
+
+      await uiTest("Picking a calculated resistor selects the appropriate output", doc => {
+        for (const [group, resistor, expected] of [
+          ["ohm", "resistance", "current"], ["network", "r1", "equivalent"],
+          ["divider", "r1", "vout"], ["led", "resistance", "current"]
+        ]) {
+          const choice = doc.getElementById(group + "-" + resistor + "-calculate");
+          if (!choice.checked) choice.click();
+          const row = choice.closest("tr");
+          const button = row.querySelector(".pick-suggestion[data-choice='selected']");
+          equal(button.disabled, false, group);
+          button.click();
+          equal(doc.getElementById(group + "-" + expected + "-calculate").checked, true, group);
+        }
+        equal(doc.getElementById("divider-current-value").readOnly, true);
+        equal(doc.getElementById("divider-power-value").readOnly, true);
+      });
+
+      await uiTest("Divider and network formulas use plain text for every calculation mode", doc => {
+        for (const [key, formula] of [
+          ["vin", "Uin = Uout × (R₁ + R₂) / R₂"],
+          ["vout", "Uout = Uin × R₂ / (R₁ + R₂)"],
+          ["r1", "R₁ = R₂ × (Uin / Uout − 1)"],
+          ["r2", "R₂ = R₁ × Uout / (Uin − Uout)"]
+        ]) {
+          const choice = doc.getElementById("divider-" + key + "-calculate");
+          if (!choice.checked) choice.click();
+          equal(doc.querySelector("#panel-divider .formula").textContent, formula);
+        }
+        equal(doc.getElementById("network-formula").textContent, "Req = 1 / (1 / R1 + 1 / R2)");
+        doc.getElementById("network-r1-calculate").click();
+        equal(doc.getElementById("network-formula").textContent, "R1 = 1 / (1 / Req − 1 / R2)");
+        doc.querySelector("[data-mode='series']").click();
+        equal(doc.getElementById("network-formula").textContent, "Req = R1 + R2");
+        doc.getElementById("network-r1-calculate").click();
+        equal(doc.getElementById("network-formula").textContent, "R1 = Req − R2");
+      });
+
+      await uiTest("Network removal renumbers resistors and series wires connect each count", doc => {
+        const add = doc.getElementById("add-resistor");
+        const rows = () => doc.querySelectorAll("#network-resistors tr");
+        add.click();
+        setValue(doc, "network-r3-value", "3");
+        rows()[1].querySelector(".delete-resistor").click();
+        equal(rows()[1].querySelector(".parameter-symbol").textContent, "R2");
+        equal(rows()[1].querySelector(".value-input").value, "3");
+        equal(rows()[1].querySelector(".value-input").getAttribute("aria-label"), "R2 resistance");
+        doc.querySelector("[data-mode='series']").click();
+        for (let count = 2; count <= 6; count++) {
+          const svg = doc.getElementById("network-schematic-series");
+          let previousEnd = Number(svg.querySelector("circle").getAttribute("cy"));
+          for (let index = 0; index < count; index++) {
+            const part = doc.getElementById("network-schematic-series-r" + (index + 1) + "-group");
+            equal(part.hasAttribute("hidden"), false);
+            const rect = part.querySelector("rect");
+            const top = Number(rect.getAttribute("y"));
+            const bottom = top + Number(rect.getAttribute("height"));
+            const center = Number(rect.getAttribute("x")) + Number(rect.getAttribute("width")) / 2;
+            const wire = part.querySelector("path").getAttribute("d").match(/^M(\d+) (\d+)V(\d+) M(\d+) (\d+)V(\d+)$/);
+            if (!wire) throw new Error("Missing series wire segments");
+            const [, x1, start, before, x2, after, end] = wire.map(Number);
+            equal(x1, center); equal(x2, center);
+            equal(start, previousEnd); equal(before, top); equal(after, bottom);
+            if (start >= top || end <= bottom) throw new Error("Series resistors need visible connecting wires");
+            previousEnd = end;
+          }
+          equal(Number(doc.getElementById("network-series-end").getAttribute("cy")), previousEnd);
+          equal(svg.querySelectorAll("g:not([hidden])").length, count);
+          if (count < 6) add.click();
+        }
+        equal(add.disabled, true);
+        equal(Array.from(rows(), row => row.querySelector(".parameter-symbol").textContent).join(","), "R1,R2,R3,R4,R5,R6");
+        rows()[3].querySelector(".calculate-choice").click();
+        rows()[1].querySelector(".delete-resistor").click();
+        equal(rows()[2].querySelector(".calculate-choice").checked, true);
+        rows()[2].querySelector(".delete-resistor").click();
+        equal(doc.getElementById("network-equivalent-calculate").checked, true);
+        equal(doc.getElementById("network-formula").textContent, "Req = R1 + R2 + R3 + R4");
+      });
+
+      await uiTest("Ladder outputs, bounds, units and resistor controls stay consistent", doc => {
+        equal(doc.getElementById("ladder-voltage-calculate").disabled, true);
+        equal(doc.getElementById("ladder-r1-calculate").disabled, true);
+        equal(doc.querySelectorAll("#ladder-voltage output").length, 0);
+        equal(doc.getElementById("ladder-r1-min").hidden, true);
+        equal(doc.getElementById("ladder-r2-min").hidden, false);
+        equal(doc.getElementById("ladder-r1-calculate").closest("tr").querySelector(".delete-resistor").parentElement.cellIndex,
+          doc.getElementById("ladder-r2-calculate").closest("tr").querySelector(".delete-resistor").parentElement.cellIndex);
+        equal(doc.getElementById("ladder-r2-voltage").textContent, "6 V");
+        const formula = doc.getElementById("ladder-current-formula");
+        equal(formula.textContent, "I = U / (R1 + R2)");
+        const sum = doc.querySelector("#ladder-formula .summation");
+        equal(Array.from(sum.children, child => child.textContent).join(","), "n,∑,x = i");
+        equal(doc.defaultView.getComputedStyle(sum).display, "inline-grid");
+        changeUnit(doc, "ladder-current-unit", 3);
+        near(Number(doc.getElementById("ladder-current-value").value), .006);
+        changeUnit(doc, "ladder-power-unit", 3);
+        near(Number(doc.getElementById("ladder-power-value").value), .072);
+        equal(doc.getElementById("ladder-power-min").textContent.endsWith(" W"), true);
+        doc.getElementById("ladder-add-resistor").click();
+        equal(doc.getElementById("ladder-resistor-count").textContent, "3 of 6");
+        equal(formula.textContent, "I = U / (R1 + R2 + R3)");
+        doc.querySelector("#ladder-resistors tr:last-child .delete-resistor").click();
+        equal(doc.getElementById("ladder-resistor-count").textContent, "2 of 6");
+        setValue(doc, "ladder-voltage-value", "invalid");
+        equal(doc.getElementById("ladder-error").hidden, false);
+        equal(doc.getElementById("ladder-current-value").value, "");
+        setValue(doc, "ladder-voltage-value", "12");
+        equal(doc.getElementById("ladder-error").hidden, true);
+      });
+
+      await uiTest("Ladder diagram labels every node and keeps 0 V below the final resistor", doc => {
+        const svg = doc.getElementById("ladder-schematic-svg");
+        const ground = doc.getElementById("ladder-ground");
+        const add = doc.getElementById("ladder-add-resistor");
+        function check(count) {
+          equal(svg.querySelector("text").textContent, "U1");
+          for (let index = 2; index <= 6; index++) {
+            const part = doc.getElementById("ladder-schematic-r" + index);
+            equal(part.hasAttribute("hidden"), index > count);
+            equal(part.querySelector(".accent-text").textContent, "U" + index);
+          }
+          const end = 45 + count * 54;
+          equal(ground.getAttribute("transform"), "translate(0 " + end + ")");
+          equal(ground.querySelector("text").textContent, "0 V");
+          equal(svg.viewBox.baseVal.height > end, true);
+        }
+        for (let count = 2; count <= 6; count++) {
+          check(count);
+          if (count < 6) add.click();
+        }
+        doc.querySelector("#ladder-resistors tr:nth-child(3) .delete-resistor").click();
+        check(5);
+        doc.querySelector("#ladder-resistors tr:last-child .delete-resistor").click();
+        check(4);
+      });
+
+      await uiTest("Ladder renumbers after removing middle and first resistors", doc => {
+        const rows = () => doc.querySelectorAll("#ladder-resistors tr");
+        const add = doc.getElementById("ladder-add-resistor");
+        add.click();
+        setValue(doc, "ladder-r3-value", "3");
+        rows()[1].querySelector(".delete-resistor").click();
+        equal(rows()[1].querySelector(".parameter-symbol").textContent, "R2");
+        equal(rows()[1].querySelector(".value-input").value, "3");
+        equal(rows()[1].querySelector(".value-input").getAttribute("aria-label"), "R2 resistance");
+        equal(rows()[1].querySelector(".tolerance-select").getAttribute("aria-label"), "R2 tolerance");
+        equal(rows()[1].querySelector(".node-voltage").textContent, "9 V");
+        equal(doc.querySelector("#ladder-schematic-r2 text").textContent, "R2");
+        equal(doc.getElementById("ladder-formula").textContent.includes("R1 + R2"), true);
+        while (rows().length < 6) add.click();
+        equal(Array.from(rows(), row => row.querySelector(".parameter-symbol").textContent).join(","), "R1,R2,R3,R4,R5,R6");
+        equal(add.disabled, true);
+        rows()[0].querySelector(".delete-resistor").click();
+        equal(rows()[0].querySelector(".parameter-symbol").textContent, "R1");
+        equal(rows()[0].querySelector(".value-input").value, "3");
+        equal(rows()[0].querySelector(".bound-min").hidden, true);
+        equal(rows()[1].querySelector(".bound-min").hidden, false);
+        equal(rows()[0].querySelector(".node-voltage").textContent, "12 V");
+        setValue(doc, "ladder-voltage-value", "invalid");
+        equal(rows()[1].querySelector(".bound-min").textContent, "—");
+        setValue(doc, "ladder-voltage-value", "12");
+        equal(doc.getElementById("ladder-error").hidden, true);
+        if (rows()[1].querySelector(".bound-min").textContent === "—") throw new Error("Ladder bounds were not recalculated");
+      });
+
+      await uiTest("LED calculation modes display current as I and recover from errors", doc => {
+        for (const [key, formula] of [
+          ["vin", "Uin = Uf + I × R"], ["vf", "Uf = Uin − I × R"],
+          ["current", "I = (Uin − Uf) / R"], ["resistance", "R = (Uin − Uf) / I"]
+        ]) {
+          const choice = doc.getElementById("led-" + key + "-calculate");
+          if (!choice.checked) choice.click();
+          equal(doc.querySelector("#panel-led .formula").textContent, formula);
+        }
+        setValue(doc, "led-vf-value", "6");
+        equal(doc.getElementById("led-error").hidden, false);
+        setValue(doc, "led-vf-value", "2");
+        equal(doc.getElementById("led-error").hidden, true);
+        equal(doc.querySelector("#panel-led svg text[x='194']").textContent, "Uf");
+      });
+
+      await uiTest("Tab keyboard navigation and theme switching work", (doc, win) => {
+        const first = doc.getElementById("tab-ohm");
+        first.dispatchEvent(new win.KeyboardEvent("keydown", { key: "End", bubbles: true }));
+        equal(doc.getElementById("tab-led").getAttribute("aria-selected"), "true");
+        equal(doc.getElementById("panel-led").hidden, false);
+        doc.getElementById("tab-led").dispatchEvent(new win.KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+        equal(first.getAttribute("aria-selected"), "true");
+        const storage = win.localStorage;
+        const saved = storage.getItem("bench-theme");
+        try {
+          const original = doc.documentElement.dataset.theme;
+          doc.getElementById("theme-toggle").click();
+          equal(doc.documentElement.dataset.theme, original === "dark" ? "light" : "dark");
+        } finally {
+          if (saved === null) storage.removeItem("bench-theme");
+          else storage.setItem("bench-theme", saved);
+        }
+      });
+    }
+
+    function renderResults() {
+      const output = document.getElementById("results");
+      output.replaceChildren();
+      for (const result of results) {
+        const line = document.createElement("div");
+        line.className = result.pass ? "pass" : "fail";
+        line.textContent = (result.pass ? "PASS " : "FAIL ") + result.name + (result.error ? ": " + result.error : "");
+        output.append(line);
+      }
+      const failed = results.filter(result => !result.pass);
+      const summary = document.createElement("h2");
+      summary.textContent = (results.length - failed.length) + "/" + results.length + " passed";
+      output.prepend(summary);
+      globalThis.testResults = { total: results.length, failed, passed: results.length - failed.length };
+    }
+    document.getElementById("results").textContent = "Running tests…";
+    runApplicationTests().then(renderResults, error => {
+      results.push({ name: "Application tests", pass: false, error: error.message });
+      renderResults();
+    });
   </script>
 </body>
 </html>
