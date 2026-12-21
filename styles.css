@@ -55,13 +55,16 @@ h1 { margin: 0; font-size: 24px; font-weight: 650; line-height: 1.3; }
 .segmented button { border: 0; background: transparent; color: var(--muted); border-radius: 4px; padding: 6px 18px; }
 .segmented button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px #00000012; }
 .resistor-table-wrap { overflow-x: auto; padding: 4px 4px 10px; margin: -4px -4px 0; }
-.parameter-table { width: 100%; min-width: 1018px; table-layout: fixed; border-collapse: collapse; }
+.parameter-table { width: 100%; min-width: 1168px; table-layout: fixed; border-collapse: collapse; }
 .calculate-column { width: 82px; }
 .parameter-column { width: 160px; }
 .value-column { width: 142px; }
 .unit-column { width: 84px; }
 .tolerance-column { width: 144px; }
-.minimum-column, .maximum-column { width: 220px; }
+.nearest-column { width: 180px; }
+.ladder-value-column { width: 190px; }
+.ladder-voltage-column { width: 145px; }
+.minimum-column, .maximum-column { width: 165px; }
 .action-column { width: 46px; }
 .parameter-table td, .parameter-table th { padding: 8px 4px; text-align: left; vertical-align: middle; }
 .parameter-table thead th, .summary-header th { color: var(--muted); font-size: 14px; font-weight: 600; }
@@ -82,7 +85,9 @@ input.value-input[readonly] { border-color: var(--accent-line); background: var(
 input.value-input.invalid { border-color: var(--error); background: var(--error-bg); color: var(--error); }
 select { padding: 6px; }
 .suggestion { background: var(--surface-alt); padding: 8px; font-size: 14px; font-family: Consolas, monospace; }
-.suggestion-choice { display: flex; align-items: center; gap: 4px; }
+.suggestion-choice { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+.value-unit-field { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 4px; }
+#ladder-resistor-count { color: var(--muted); font-size: 14px; }
 .pick-suggestion { display: grid; place-items: center; flex: 0 0 30px; height: 32px; padding: 4px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--accent); }
 .pick-suggestion:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-line); }
 .pick-suggestion svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -93,14 +98,11 @@ select { padding: 6px; }
 .text-button { border: 0; padding: 4px 0; background: transparent; color: var(--accent); font-weight: 600; }
 .text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
 #resistor-count { color: var(--muted); font-size: 14px; }
-.inline-result { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 14px; }
 .table-output { display: flex; align-items: center; min-height: 42px; width: 100%; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-alt); padding: 8px 10px; color: var(--ink); font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .form-bottom { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .page-footer { margin-top: 18px; color: var(--muted); font-size: 14px; }
 .calculation-status { color: var(--muted); font-size: 14px; }
 .calculation-status.stale { color: var(--error); }
-.calculate-button { color: #fff; background: #237b61; border: 1px solid #237b61; border-radius: 6px; padding: 10px 24px; font-weight: 600; }
-.calculate-button:hover { background: #19634d; }
 .error-message { margin-top: 14px; color: var(--error); background: var(--error-bg); border: 1px solid var(--error); padding: 12px; border-radius: 6px; }
 .schematic-card { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 7px; padding: 16px; }
 .schematic { width: 100%; display: grid; align-items: center; }
@@ -112,8 +114,7 @@ select { padding: 6px; }
 .junction { fill: var(--muted); }
 .schematic text { fill: var(--muted); font-size: 16px; font-family: Consolas, monospace; }
 .schematic .accent-text { fill: var(--accent); }
-.schematic .value-text { font-size: 14px; }
-.formula { text-align: center; padding: 12px 0 0; border-top: 1px solid var(--border); font-family: Georgia, serif; }
+.formula { text-align: center; padding: 12px 0 0; border-top: 1px solid var(--border); font-family: Georgia, serif; overflow-wrap: anywhere; }
 .led-shape { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
 .led-rays { fill: none; stroke: var(--accent); color: var(--accent); stroke-width: 1.4; }
 .current-arrow { fill: none; stroke: var(--muted); color: var(--muted); stroke-width: 1.2; }

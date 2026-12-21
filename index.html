@@ -18,6 +18,7 @@
         "Ohm's law current, voltage, resistance and power with tolerance limits",
         "Series and parallel equivalent resistance with tolerance limits",
         "Resistor voltage divider with power dissipation",
+        "Resistor ladder node voltages and total power with tolerance limits",
         "LED current-limiting resistor with power dissipation",
         "Standard E-series resistor suggestions"
       ]
@@ -38,6 +39,7 @@
       <button id="tab-ohm" class="tool-tab active" role="tab" aria-selected="true" aria-controls="panel-ohm" data-tool="ohm">Ohm's law</button>
       <button id="tab-network" class="tool-tab" role="tab" aria-selected="false" aria-controls="panel-network" data-tool="network" tabindex="-1">Resistor network</button>
       <button id="tab-divider" class="tool-tab" role="tab" aria-selected="false" aria-controls="panel-divider" data-tool="divider" tabindex="-1">Voltage divider</button>
+      <button id="tab-ladder" class="tool-tab" role="tab" aria-selected="false" aria-controls="panel-ladder" data-tool="ladder" tabindex="-1">Resistor ladder</button>
       <button id="tab-led" class="tool-tab" role="tab" aria-selected="false" aria-controls="panel-led" data-tool="led" tabindex="-1">LED resistor</button>
     </nav>
 
@@ -46,16 +48,16 @@
         <form id="form-ohm" class="calculator" novalidate>
           <div class="resistor-table-wrap">
             <table class="parameter-table" id="ohm-table" aria-label="Ohm's law parameters">
-              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
-              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest in class</th><th scope="col">Nearest precise</th><th scope="col"></th></tr></thead>
-              <tbody id="ohm-current"></tbody>
+              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="nearest-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
+              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></thead>
               <tbody id="ohm-voltage"></tbody>
               <tbody id="ohm-resistor"></tbody>
-              <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
-              <tbody id="ohm-power" aria-live="polite" title="Resistor dissipation. With resistance calculated, limits hold voltage constant."></tbody>
+              <tbody id="ohm-current"></tbody>
+              <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
+              <tbody id="ohm-power" aria-live="polite" title="Resistor dissipation. Min and max values assume the other circuit parameters remain fixed."></tbody>
             </table>
           </div>
-          <div class="form-bottom"><span id="ohm-status" class="calculation-status" role="status"></span><button class="calculate-button" type="submit">Calculate</button></div>
+          <div class="form-bottom"><span id="ohm-status" class="calculation-status" role="status"></span></div>
           <div id="ohm-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card">
@@ -71,15 +73,15 @@
           <div class="control-heading"><div class="segmented" aria-label="Network type"><button type="button" class="active" data-mode="parallel" aria-pressed="true">Parallel</button><button type="button" data-mode="series" aria-pressed="false">Series</button></div></div>
           <div class="resistor-table-wrap">
             <table class="parameter-table" id="network-table" aria-label="Resistor network parameters">
-              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
-              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest in class</th><th scope="col">Nearest precise</th><th scope="col"></th></tr></thead>
+              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="nearest-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
+              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></thead>
               <tbody id="network-resistors"></tbody>
-              <tbody><tr><td colspan="8"><div class="resistor-actions"><button type="button" id="add-resistor" class="text-button">+ Add resistor</button><span id="resistor-count">2 of 6</span></div></td></tr></tbody>
-              <tbody class="summary-header"><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></tbody>
+              <tbody><tr><td colspan="9"><div class="resistor-actions"><button type="button" id="add-resistor" class="text-button">+ Add resistor</button><span id="resistor-count">2 of 6</span></div></td></tr></tbody>
+              <tbody class="summary-header"><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></tbody>
               <tbody id="network-equivalent"></tbody>
             </table>
           </div>
-          <div class="form-bottom"><span id="network-status" class="calculation-status" role="status"></span><button class="calculate-button" type="submit">Calculate</button></div>
+          <div class="form-bottom"><span id="network-status" class="calculation-status" role="status"></span></div>
           <div id="network-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card"><div id="network-schematic" class="schematic"></div><div class="formula" id="network-formula"></div></aside>
@@ -91,16 +93,17 @@
         <form id="form-divider" class="calculator" novalidate>
           <div class="resistor-table-wrap">
             <table class="parameter-table" id="divider-table" aria-label="Voltage divider parameters">
-              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
-              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest in class</th><th scope="col">Nearest precise</th><th scope="col"></th></tr></thead>
+              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="nearest-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
+              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></thead>
               <tbody id="divider-vin"></tbody>
               <tbody id="divider-resistors"></tbody>
               <tbody id="divider-vout"></tbody>
-              <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
-              <tbody id="divider-power" aria-live="polite" title="Total power across both resistors. Voltage calculations include both resistor tolerances; resistor calculations use nominal values."></tbody>
+              <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
+              <tbody id="divider-current" aria-live="polite"></tbody>
+              <tbody id="divider-power" aria-live="polite" title="Power loss. Min and max values include both resistor tolerances."></tbody>
             </table>
           </div>
-          <div class="form-bottom"><span id="divider-status" class="calculation-status" role="status"></span><button class="calculate-button" type="submit">Calculate</button></div>
+          <div class="form-bottom"><span id="divider-status" class="calculation-status" role="status"></span></div>
           <div id="divider-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card">
@@ -110,32 +113,57 @@
       </div>
     </section>
 
+    <section id="panel-ladder" class="tool-panel" role="tabpanel" aria-labelledby="tab-ladder" hidden>
+      <div class="workspace-grid">
+        <form id="form-ladder" class="calculator" novalidate>
+          <div class="resistor-table-wrap">
+            <table class="parameter-table ladder-table" id="ladder-table" aria-label="Resistor ladder parameters">
+              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="ladder-value-column"><col class="tolerance-column"><col class="nearest-column"><col class="ladder-voltage-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
+              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">V</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></thead>
+              <tbody id="ladder-voltage"></tbody>
+              <tbody id="ladder-resistors"></tbody>
+              <tbody><tr><td colspan="9"><div class="resistor-actions"><button type="button" id="ladder-add-resistor" class="text-button">+ Add resistor</button><span id="ladder-resistor-count">2 of 6</span></div></td></tr></tbody>
+              <tbody id="ladder-current"></tbody>
+              <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th></th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
+              <tbody id="ladder-power" aria-live="polite"></tbody>
+            </table>
+          </div>
+          <div class="form-bottom"><span id="ladder-status" class="calculation-status" role="status"></span></div>
+          <div id="ladder-error" class="error-message" role="alert" hidden></div>
+        </form>
+        <aside class="schematic-card">
+          <div id="ladder-schematic" class="schematic"></div>
+          <div class="formula" id="ladder-formula"></div>
+        </aside>
+      </div>
+    </section>
+
     <section id="panel-led" class="tool-panel" role="tabpanel" aria-labelledby="tab-led" hidden>
       <div class="workspace-grid">
         <form id="form-led" class="calculator" novalidate>
           <div class="resistor-table-wrap">
             <table class="parameter-table" id="led-table" aria-label="LED resistor parameters">
-              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
-              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest in class</th><th scope="col">Nearest precise</th><th scope="col"></th></tr></thead>
+              <colgroup><col class="calculate-column"><col class="parameter-column"><col class="value-column"><col class="unit-column"><col class="tolerance-column"><col class="nearest-column"><col class="minimum-column"><col class="maximum-column"><col class="action-column"></colgroup>
+              <thead><tr><th scope="col">Calculate</th><th scope="col">Parameter</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Tolerance</th><th scope="col">Nearest</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col"></th></tr></thead>
               <tbody id="led-vin"></tbody>
               <tbody id="led-vf"></tbody>
               <tbody id="led-current"></tbody>
               <tbody id="led-resistor"></tbody>
-              <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
-              <tbody id="led-power" aria-live="polite" title="Resistor dissipation, not a component rating. With resistance calculated, limits hold supply and LED forward voltage constant."></tbody>
+              <tbody class="summary-header"><tr><th></th><th></th><th scope="col">Value</th><th scope="col">Unit</th><th></th><th></th><th scope="col">Min</th><th scope="col">Max</th><th></th></tr></tbody>
+              <tbody id="led-power" aria-live="polite" title="Resistor dissipation, not a component rating. Min and max values assume the other circuit parameters remain fixed."></tbody>
             </table>
           </div>
-          <div class="form-bottom"><span id="led-status" class="calculation-status" role="status"></span><button class="calculate-button" type="submit">Calculate</button></div>
+          <div class="form-bottom"><span id="led-status" class="calculation-status" role="status"></span></div>
           <div id="led-error" class="error-message" role="alert" hidden></div>
         </form>
         <aside class="schematic-card">
-          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Supply voltage through current-limiting resistor and LED to ground"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="currentColor"/></marker></defs><path class="wire" d="M77 35H145V63 M145 109V142 M145 174V217"/><circle class="terminal" cx="77" cy="35" r="4"/><rect class="resistor-shape" x="134" y="63" width="22" height="46" rx="2"/><path class="led-shape" d="M130 143L160 143L145 169Z"/><path class="wire" d="M130 171H160 M127 217H163 M134 223H156 M140 229H150"/><path class="led-rays" d="M165 145L184 126 M172 158L191 139" marker-end="url(#arrow)"/><text x="69" y="23">V in</text><text x="180" y="90" id="diagram-led-r">R</text><text x="194" y="177">LED / V<tspan baseline-shift="sub">f</tspan></text><path class="current-arrow" d="M104 120V162" marker-end="url(#arrow)"/><text x="81" y="148">I</text></svg></div>
+          <div class="schematic"><svg viewBox="0 0 320 250" role="img" aria-label="Supply voltage through current-limiting resistor and LED to ground"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="none" stroke="currentColor"/></marker></defs><path class="wire" d="M77 35H145V63 M145 109V142 M145 174V217"/><circle class="terminal" cx="77" cy="35" r="4"/><rect class="resistor-shape" x="134" y="63" width="22" height="46" rx="2"/><path class="led-shape" d="M130 143L160 143L145 169Z"/><path class="wire" d="M130 171H160 M127 217H163 M134 223H156 M140 229H150"/><path class="led-rays" d="M165 145L184 126" marker-end="url(#arrow)"/><path class="led-rays" d="M172 158L191 139" marker-end="url(#arrow)"/><text x="69" y="23">V in</text><text x="180" y="90" id="diagram-led-r">R</text><text x="194" y="177">LED / V<tspan baseline-shift="sub">f</tspan></text><path class="current-arrow" d="M104 120V162" marker-end="url(#arrow)"/><text x="81" y="148">I</text></svg></div>
           <div class="formula">R = (V<sub>in</sub> − V<sub>f</sub>) / I<sub>LED</sub></div>
         </aside>
       </div>
     </section>
     <footer class="page-footer">
-      Unit suffix keys: n (nano), μ or u (micro), m (milli), k (kilo), M (mega), G (giga). R, V or A selects the base unit (Ω, V, A). Typing a suffix selects the unit without adding it to the value. Suffixes are case-sensitive. Press Enter in a value field to recalculate.
+      Unit suffix keys: n (nano), μ or u (micro), m (milli), k (kilo), M (mega), G (giga). R, V or A selects the base unit (Ω, V, A). Typing a suffix selects the unit without adding it to the value. Suffixes are case-sensitive.
       <br/>
       Source code in <a href="https://github.com/mikkleini/eecalc" target="_blank">GitHub</a>
     </footer>

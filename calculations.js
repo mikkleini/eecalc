@@ -10,8 +10,8 @@
     { percent: 20, series: "E6" }, { percent: 10, series: "E12" },
     { percent: 5, series: "E24" }, { percent: 2, series: "E48" },
     { percent: 1, series: "E96" }, { percent: 0.5, series: "E192" },
-    { percent: 0.1, series: "E192" }, { percent: 0.01, series: "E192" },
-    { percent: 0.001, series: "E192" }
+    { percent: 0.1, series: null }, { percent: 0.01, series: null },
+    { percent: 0.001, series: null }
   ];
   const e24 = [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91];
   const e192 = [
@@ -108,8 +108,8 @@
   function suggestions(value, percent) {
     const chosen = tolerances.find(t => t.percent === percent);
     if (!chosen) throw new Error("Choose a supported tolerance.");
-    const selected = { ...chosen, value: preferred(value, chosen.series) };
     const nearest = { percent: 0.5, series: "E192", value: preferred(value, "E192") };
+    const selected = chosen.series ? { ...chosen, value: preferred(value, chosen.series) } : null;
     return { selected, nearest };
   }
 
@@ -149,6 +149,53 @@
     return { values, nominal, min, max, minusPercent: (nominal - min) / nominal * 100, plusPercent: (max - nominal) / nominal * 100 };
   }
 
+  function ladder({ voltage, current, resistors, unknown }) {
+    if (resistors.length < 2 || resistors.length > 6) throw new Error("Use between two and six resistors.");
+    if (unknown !== null) throw new Error("The resistor ladder has no selectable calculated parameters.");
+    const values = resistors.map((r, i) => positive(r.value, "R" + (i + 1)));
+    nonnegative(voltage, "Supply voltage");
+    const total = values.reduce((sum, value) => sum + value, 0);
+    current = voltage / total;
+    positive(total, "Total resistance");
+    nonnegative(voltage, "Calculated supply voltage");
+    nonnegative(current, "Calculated current");
+    const power = nonnegative(voltage * current, "Total ladder power");
+    const resistanceRanges = values.map((value, i) => limits(value, resistors[i].tolerance));
+    const totalRange = {
+      min: resistanceRanges.reduce((sum, range) => sum + range.min, 0),
+      max: resistanceRanges.reduce((sum, range) => sum + range.max, 0)
+    };
+    const nodeVoltages = Array(values.length);
+    let remainingResistance = 0;
+    for (let index = values.length - 1; index >= 0; index--) {
+      remainingResistance += values[index];
+      nodeVoltages[index] = voltage * remainingResistance / total;
+    }
+    const nodeRanges = values.map((_, index) => {
+      if (index === 0) return { min: voltage, max: voltage };
+      const candidates = [];
+      const cornerCount = Math.pow(2, values.length);
+      for (let corner = 0; corner < cornerCount; corner++) {
+        let cornerTotal = 0;
+        let cornerRemaining = 0;
+        for (let resistorIndex = 0; resistorIndex < values.length; resistorIndex++) {
+          const range = resistanceRanges[resistorIndex];
+          const value = corner & (1 << resistorIndex) ? range.max : range.min;
+          cornerTotal += value;
+          if (resistorIndex >= index) cornerRemaining += value;
+        }
+        candidates.push(voltage * cornerRemaining / cornerTotal);
+      }
+      return { min: Math.min(...candidates), max: Math.max(...candidates) };
+    });
+    const currentRange = { min: voltage / totalRange.max, max: voltage / totalRange.min };
+    const powerRange = { min: voltage * voltage / totalRange.max, max: voltage * voltage / totalRange.min };
+    for (const range of [currentRange, powerRange, ...nodeRanges]) {
+      [range.min, range.max].forEach(value => nonnegative(value, "Calculated limit"));
+    }
+    return { values, voltage, current, power, total, nodeVoltages, nodeRanges, currentRange, powerRange };
+  }
+
   function divider({ vin, vout, r1, r2, t1, t2, unknown }) {
     if (!["vin", "vout", "r1", "r2"].includes(unknown)) throw new Error("Choose exactly one value to calculate.");
     if (unknown !== "vin") nonnegative(vin, "Input voltage");
@@ -168,22 +215,35 @@
     positive(r1 + r2, "Total resistance");
     nonnegative(vin, "Calculated input voltage");
     nonnegative(vout, "Calculated output voltage");
+    const current = nonnegative(vin / (r1 + r2), "Divider current");
     const power = nonnegative(vin * (vin / (r1 + r2)), "Network power");
-    let range = null;
-    let powerRange = null;
-    if (unknown === "vin" || unknown === "vout") {
-      const a = limits(r1, t1);
-      const b = limits(r2, t2);
-      if (unknown === "vout") {
-        range = { min: vin * b.min / (a.max + b.min), max: vin * b.max / (a.min + b.max) };
-        powerRange = { min: vin * (vin / (a.max + b.max)), max: vin * (vin / (a.min + b.min)) };
-      } else {
-        range = { min: vout * (1 + a.min / b.max), max: vout * (1 + a.max / b.min) };
-        powerRange = { min: vout * (vout / b.max) * (1 + a.min / b.max), max: vout * (vout / b.min) * (1 + a.max / b.min) };
+    const a = limits(r1, t1);
+    const b = limits(r2, t2);
+    const ranges = {
+      vin: { min: vout * (1 + a.min / b.max), max: vout * (1 + a.max / b.min) },
+      vout: { min: vin * b.min / (a.max + b.min), max: vin * b.max / (a.min + b.max) },
+      current: { min: vin / (a.max + b.max), max: vin / (a.min + b.min) }
+    };
+    let currentRange;
+    if (unknown === "vin") {
+      const currentCandidates = [];
+      for (const r1Limit of [a.min, a.max]) {
+        for (const r2Limit of [b.min, b.max]) {
+          const vinLimit = vout * (1 + r1Limit / r2Limit);
+          currentCandidates.push(vinLimit / (r1Limit + r2Limit));
+        }
       }
+      currentRange = { min: Math.min(...currentCandidates), max: Math.max(...currentCandidates) };
+    } else {
+      currentRange = { min: vin / (a.max + b.max), max: vin / (a.min + b.min) };
     }
-    if (range) [range.min, range.max, powerRange.min, powerRange.max].forEach(value => nonnegative(value, "Calculated limit"));
-    return { vin, vout, r1, r2, power, range, powerRange };
+    const powerRange = unknown === "vin"
+      ? { min: vout * (vout / b.max) * (1 + a.min / b.max), max: vout * (vout / b.min) * (1 + a.max / b.min) }
+      : { min: vin * (vin / (a.max + b.max)), max: vin * (vin / (a.min + b.min)) };
+    for (const range of [...Object.values(ranges), currentRange, powerRange]) {
+      [range.min, range.max].forEach(value => nonnegative(value, "Calculated limit"));
+    }
+    return { vin, vout, r1, r2, current, power, range: ranges[unknown] || null, ranges, currentRange, powerRange };
   }
 
   function led({ vin, vf, current, resistance, precision, unknown }) {
@@ -202,23 +262,20 @@
     positive(current, "LED current");
     nonnegative(vin, "Supply voltage");
     const r = limits(resistance, precision);
-    let range = null;
-    let powerRange;
     const drop = vin - vf;
     const power = positive(drop * current, "Resistor power");
-    if (unknown === "vin" || unknown === "vf") {
-      range = unknown === "vin"
-        ? { min: vf + current * r.min, max: vf + current * r.max }
-        : { min: vin - current * r.max, max: vin - current * r.min };
-      if (range.min < 0) throw new Error("Resistor tolerance would require a negative LED forward voltage. Reduce current or resistance, or increase the supply voltage.");
-      powerRange = { min: current * current * r.min, max: current * current * r.max };
-    } else {
-      if (unknown === "current") range = { min: drop / r.max, max: drop / r.min };
-      powerRange = { min: drop * (drop / r.max), max: drop * (drop / r.min) };
-    }
+    const ranges = {
+      vin: { min: vf + current * r.min, max: vf + current * r.max },
+      vf: { min: vin - current * r.max, max: vin - current * r.min },
+      current: { min: drop / r.max, max: drop / r.min }
+    };
+    if (ranges.vf.min < 0) throw new Error("Resistor tolerance would require a negative LED forward voltage. Reduce current or resistance, or increase the supply voltage.");
+    const powerRange = unknown === "vin" || unknown === "vf"
+      ? { min: current * current * r.min, max: current * current * r.max }
+      : { min: drop * (drop / r.max), max: drop * (drop / r.min) };
     [powerRange.min, powerRange.max].forEach(value => nonnegative(value, "Power limit"));
-    if (range) [range.min, range.max].forEach(value => nonnegative(value, "Calculated limit"));
-    return { vin, vf, current, resistance, power, powerRange, range };
+    for (const range of Object.values(ranges)) [range.min, range.max].forEach(value => nonnegative(value, "Calculated limit"));
+    return { vin, vf, current, resistance, power, powerRange, range: ranges[unknown] || null, ranges };
   }
 
   function ohm({ current, voltage, resistance, precision, unknown }) {
@@ -233,19 +290,17 @@
     nonnegative(voltage, "Calculated voltage");
     const r = limits(resistance, precision);
     const power = nonnegative(voltage * current, "Power");
-    let range = null;
-    let powerRange;
-    if (unknown === "voltage") {
-      range = { min: current * r.min, max: current * r.max };
-      powerRange = { min: current * current * r.min, max: current * current * r.max };
-    } else {
-      if (unknown === "current") range = { min: voltage / r.max, max: voltage / r.min };
-      powerRange = { min: voltage * (voltage / r.max), max: voltage * (voltage / r.min) };
-    }
+    const ranges = {
+      voltage: { min: current * r.min, max: current * r.max },
+      current: { min: voltage / r.max, max: voltage / r.min }
+    };
+    const powerRange = unknown === "voltage"
+      ? { min: current * current * r.min, max: current * current * r.max }
+      : { min: voltage * (voltage / r.max), max: voltage * (voltage / r.min) };
     [powerRange.min, powerRange.max].forEach(value => nonnegative(value, "Power limit"));
-    if (range) [range.min, range.max].forEach(value => nonnegative(value, "Calculated limit"));
-    return { current, voltage, resistance, power, powerRange, range };
+    for (const range of Object.values(ranges)) [range.min, range.max].forEach(value => nonnegative(value, "Calculated limit"));
+    return { current, voltage, resistance, power, powerRange, range: ranges[unknown] || null, ranges };
   }
 
-  root.EEMath = { quantityUnits, tolerances, parseQuantity, formatNumber, formatInput, engineering, engineeringUnit, preferred, suggestions, network, divider, led, ohm };
+  root.EEMath = { quantityUnits, tolerances, parseQuantity, formatNumber, formatInput, engineering, engineeringUnit, preferred, suggestions, limits, network, ladder, divider, led, ohm };
 })(typeof globalThis !== "undefined" ? globalThis : this);

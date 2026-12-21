@@ -82,17 +82,25 @@
       near(m.preferred(111, "E48"), 110);
       near(m.preferred(.0000046, "E24"), .0000047);
     });
-    test("Suggestions use the selected class and always offer nearest E192", () => {
+    test("Suggestions use the selected class when available and always offer nearest E192", () => {
       const s = m.suggestions(4590, 5);
       equal(s.selected.series, "E24"); near(s.selected.value, 4700);
       equal(s.nearest.series, "E192"); near(s.nearest.value, 4590); equal(s.nearest.percent, .5);
       for (const tolerance of m.tolerances) {
         const choices = m.suggestions(4640, tolerance.percent);
-        equal(choices.selected.percent, tolerance.percent);
+        if (tolerance.percent < .5) {
+          equal(choices.selected, null);
+        } else {
+          equal(choices.selected.percent, tolerance.percent);
+          equal(choices.selected.series, tolerance.series);
+          near(choices.selected.value, m.preferred(4640, tolerance.series));
+        }
         equal(choices.nearest.series, "E192");
         equal(choices.nearest.percent, .5);
         near(choices.nearest.value, 4640);
       }
+      throws(() => m.suggestions(4640, .2));
+      throws(() => m.suggestions(0, .1));
     });
     test("Series equivalent and mixed-tolerance limits", () => {
       const n = network("series", [100, 200], [5, 10]);
@@ -117,12 +125,51 @@
       throws(() => network("series", [100], [5]));
       throws(() => network("series", [1, 2, 3, 4, 5, 6, 7], [5, 5, 5, 5, 5, 5, 5]));
     });
+    test("Resistor ladder inverses and tolerance corners match the circuit", () => {
+      const resistors = [
+        { value: 1000, tolerance: 5 },
+        { value: 2000, tolerance: 10 },
+        { value: 3000, tolerance: 1 }
+      ];
+      const result = m.ladder({ voltage: 12, resistors, unknown: null });
+      near(result.voltage, 12); near(result.current, .002);
+      near(result.values[0], 1000); near(result.values[1], 2000); near(result.values[2], 3000);
+      near(result.nodeVoltages[0], 12); near(result.nodeVoltages[1], 10); near(result.nodeVoltages[2], 6);
+      near(result.power, .024);
+    });
+    test("Resistor ladder keeps supply and node voltages nominal with current and power limits", () => {
+      const resistors = [{ value: 1000, tolerance: 5 }, { value: 2000, tolerance: 10 }];
+      const fixedVoltage = m.ladder({ voltage: 12, resistors, unknown: null });
+      equal(fixedVoltage.voltageRange, undefined);
+      near(fixedVoltage.nodeVoltages[0], 12); near(fixedVoltage.nodeVoltages[1], 8);
+      near(fixedVoltage.nodeRanges[0].min, 12); near(fixedVoltage.nodeRanges[0].max, 12);
+      near(fixedVoltage.nodeRanges[1].min, 12 * 2000 * .9 / (1000 * 1.05 + 2000 * .9));
+      if (fixedVoltage.nodeVoltages.some(voltage => voltage > fixedVoltage.voltage)) throw new Error("Node voltage exceeded the fixed supply");
+      near(fixedVoltage.currentRange.min, 12 / 3250); near(fixedVoltage.currentRange.max, 12 / 2750);
+      near(fixedVoltage.powerRange.min, 144 / 3250); near(fixedVoltage.powerRange.max, 144 / 2750);
+    });
+    test("Resistor ladder supports six resistors and rejects other sizes", () => {
+      const resistors = Array.from({ length: 6 }, (_, i) => ({ value: (i + 1) * 100, tolerance: 1 }));
+      const six = m.ladder({ voltage: 21, resistors, unknown: null });
+      near(six.current, .01); near(six.nodeVoltages[5], 6);
+      throws(() => m.ladder({ voltage: 10, resistors: resistors.slice(0, 1), unknown: null }));
+      throws(() => m.ladder({ voltage: 10, resistors: [...resistors, resistors[0]], unknown: null }));
+    });
+    test("Resistor ladder handles zero supply and ordered tolerance bounds", () => {
+      const resistors = [{ value: 1000, tolerance: 1 }, { value: 1000, tolerance: 1 }];
+      const result = m.ladder({ voltage: 0, resistors, unknown: null });
+      near(result.current, 0); near(result.power, 0);
+      near(result.currentRange.min, 0); near(result.currentRange.max, 0);
+      near(result.powerRange.min, 0); near(result.powerRange.max, 0);
+      if (result.nodeVoltages.some(voltage => voltage !== 0)) throw new Error("Zero supply must produce zero node voltages");
+    });
     test("Every divider inverse returns the same nominal circuit", () => {
       for (const unknown of ["vin", "vout", "r1", "r2"]) {
         const result = m.divider({ ...dividerBase, [unknown]: undefined, unknown });
         for (const key of ["vin", "vout", "r1", "r2"]) near(result[key], dividerBase[key], unknown + "/" + key);
+        near(result.current, .004);
         near(result.power, .048);
-        if (unknown.startsWith("r")) { equal(result.range, null); equal(result.powerRange, null); }
+        if (unknown.startsWith("r")) equal(result.range, null);
       }
     });
     test("Divider voltage and power limits match every tolerance corner", () => {
@@ -143,6 +190,17 @@
       for (const vout of [0, 12, 13]) for (const unknown of ["r1", "r2"]) throws(() => m.divider({ ...dividerBase, vout, unknown }));
       const zero = m.divider({ ...dividerBase, vin: 0, unknown: "vout" });
       near(zero.vout, 0); near(zero.powerRange.max, 0);
+    });
+    test("Divider always returns voltage ranges and a resistor-solve power range", () => {
+      const result = m.divider({ ...dividerBase, unknown: "r1" });
+      near(result.ranges.vin.min, 4 * (1 + 1900 / 1100));
+      near(result.ranges.vin.max, 4 * (1 + 2100 / 900));
+      near(result.ranges.vout.min, 12 * 900 / (2100 + 900));
+      near(result.ranges.vout.max, 12 * 1100 / (1900 + 1100));
+      near(result.currentRange.min, 12 / 3200);
+      near(result.currentRange.max, 12 / 2800);
+      near(result.powerRange.min, 144 / 3200);
+      near(result.powerRange.max, 144 / 2800);
     });
     test("Every LED inverse returns the same nominal circuit", () => {
       for (const unknown of ["vin", "vf", "current", "resistance"]) {
@@ -167,6 +225,12 @@
       for (const result of [supply, forward]) {
         near(result.powerRange.min, .057); near(result.powerRange.max, .063);
       }
+    });
+    test("LED always returns voltage and current ranges", () => {
+      const result = m.led({ ...ledBase, unknown: "resistance" });
+      near(result.ranges.vin.min, 4.85); near(result.ranges.vin.max, 5.15);
+      near(result.ranges.vf.min, 1.85); near(result.ranges.vf.max, 2.15);
+      near(result.ranges.current.min, 3 / 157.5); near(result.ranges.current.max, 3 / 142.5);
     });
     test("Nonphysical LED circuits and nonphysical tolerance corners fail", () => {
       for (const vf of [5, 6]) throws(() => m.led({ ...ledBase, vf, unknown: "resistance" }));
@@ -230,6 +294,12 @@
       equal(m.ohm({ ...base, unknown: "resistance" }).range, null);
       throws(() => m.ohm({ ...base, voltage: 0, unknown: "resistance" }));
       throws(() => m.ohm({ ...base, current: 0, unknown: "resistance" }));
+    });
+    test("Ohm's law always returns voltage and current ranges", () => {
+      const result = m.ohm({ current: .005, voltage: 5, resistance: 1000, precision: 5, unknown: "resistance" });
+      near(result.ranges.voltage.min, 4.75); near(result.ranges.voltage.max, 5.25);
+      near(result.ranges.current.min, 5 / 1050); near(result.ranges.current.max, 5 / 950);
+      near(result.powerRange.min, 25 / 1050); near(result.powerRange.max, 25 / 950);
     });
     const output = document.getElementById("results");
     for (const result of results) {
